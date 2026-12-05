@@ -28,6 +28,8 @@ export class TutorialController {
   private progressEl = document.getElementById("tutorial-progress")!;
   private titleEl = document.getElementById("tutorial-title")!;
   private bodyEl = document.getElementById("tutorial-body")!;
+  private warningEl = document.getElementById("tutorial-warning")!;
+
   private nextBtn = document.getElementById(
     "tutorial-next",
   ) as HTMLButtonElement;
@@ -244,7 +246,19 @@ export class TutorialController {
     this.renderer.interactionGuard = (cell, action) => {
       const step = this.steps[this.stepIndex];
       if (!step?.allowedAction) return false;
-      return step.allowedAction(cell, action);
+
+      if (!step.allowedAction(cell, action)) {
+        return false;
+      }
+
+      // Never allow losing in the tutorial: catch mine reveals and explain why it's a bomb
+      if (action === "reveal" && cell.isMine) {
+        this.warnMineTap(cell);
+        return false;
+      }
+
+      this.clearWarning();
+      return true;
     };
 
     // Strictly block any focus/unfocus action unless explicitly allowed by the active step
@@ -342,6 +356,7 @@ export class TutorialController {
       }
     }
   }
+
   private advance(): void {
     if (this.stepIndex + 1 >= this.steps.length) {
       this.stop(true);
@@ -349,6 +364,7 @@ export class TutorialController {
       this.enterStep(this.stepIndex + 1);
     }
   }
+
   private snapshotCamera(): void {
     if (this.latestCamPos.lengthSq() === 0) {
       this.latestCamPos
@@ -359,15 +375,18 @@ export class TutorialController {
     this.startCamPos.copy(this.latestCamPos);
     this.startCamDist = this.latestCamPos.distanceTo(pivot);
   }
+
   private getOrbitAngle(): number {
     const pivot = this.renderer.getPivotTarget();
     const curDir = this.latestCamPos.clone().sub(pivot).normalize();
     const startDir = this.startCamPos.clone().sub(pivot).normalize();
     return curDir.angleTo(startDir);
   }
+
   private getCamDist(): number {
     return this.latestCamPos.distanceTo(this.renderer.getPivotTarget());
   }
+
   private isPivotAt(x: number, y: number, z: number): boolean {
     const offset = ((this.game.size - 1) * 1.28) / 2;
     const expected = new THREE.Vector3(
@@ -376,5 +395,54 @@ export class TutorialController {
       z * 1.28 - offset,
     );
     return this.renderer.getPivotTarget().distanceTo(expected) < 0.05;
+  }
+
+  private clearWarning(): void {
+    this.warningEl.classList.add("hidden");
+    this.warningEl.innerHTML = "";
+  }
+
+  private warnMineTap(mineCell: Cell): void {
+    const isMobile =
+      window.matchMedia("(pointer: coarse)").matches ||
+      navigator.maxTouchPoints > 0;
+    const flagVerb = isMobile ? "press and hold" : "right-click";
+
+    // Find an adjacent revealed clue orb to explain how the player can deduce this mine
+    const revealedClues = this.game
+      .getNeighbors(mineCell.x, mineCell.y, mineCell.z)
+      .filter((n) => n.isRevealed && !n.isMine && n.adjacentMines > 0);
+
+    let explanation = `Check the neighboring glass clue orbs—their counts show a mine is hiding at <strong>(${mineCell.x}, ${mineCell.y}, ${mineCell.z})</strong>.`;
+
+    if (revealedClues.length > 0) {
+      // Pick the clue with the fewest remaining unrevealed neighbors for the clearest explanation
+      revealedClues.sort((a, b) => {
+        const remA = this.game
+          .getNeighbors(a.x, a.y, a.z)
+          .filter((n) => !n.isRevealed).length;
+        const remB = this.game
+          .getNeighbors(b.x, b.y, b.z)
+          .filter((n) => !n.isRevealed).length;
+        return remA - remB;
+      });
+
+      const clue = revealedClues[0];
+      const neighbors = this.game.getNeighbors(clue.x, clue.y, clue.z);
+      const flagged = neighbors.filter((n) => n.isFlagged).length;
+      const unflaggedUnknown = neighbors.filter(
+        (n) => !n.isRevealed && !n.isFlagged,
+      ).length;
+      const minesLeft = Math.max(1, clue.adjacentMines - flagged);
+
+      if (minesLeft === unflaggedUnknown) {
+        explanation = `Look at the <strong>“${clue.adjacentMines}” orb at (${clue.x}, ${clue.y}, ${clue.z})</strong>: it still needs <strong>${minesLeft}</strong> mine(s) and only has <strong>${unflaggedUnknown}</strong> unrevealed neighbor(s) left, so <strong>(${mineCell.x}, ${mineCell.y}, ${mineCell.z})</strong> must be a bomb!`;
+      } else {
+        explanation = `Look at the <strong>“${clue.adjacentMines}” orb at (${clue.x}, ${clue.y}, ${clue.z})</strong>: it touches <strong>${clue.adjacentMines}</strong> mine(s) across its 26 neighbors, and <strong>(${mineCell.x}, ${mineCell.y}, ${mineCell.z})</strong> is one of them!`;
+      }
+    }
+
+    this.warningEl.innerHTML = `⚠️ <strong>Careful—that’s a bomb!</strong> ${explanation} Try to <strong>${flagVerb}</strong> it instead.`;
+    this.warningEl.classList.remove("hidden");
   }
 }

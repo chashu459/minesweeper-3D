@@ -86,7 +86,6 @@ export class InputController {
           Math.hypot(e.clientX - this.downPos.x, e.clientY - this.downPos.y) > 8
         ) {
           this.clearLongPress();
-          this.renderer.setHover(null, null);
         }
         return;
       }
@@ -153,7 +152,6 @@ export class InputController {
       (e) => {
         if (e.touches.length >= 2) {
           this.clearLongPress();
-          this.renderer.setHover(null, null);
           const dx = e.touches[1].clientX - e.touches[0].clientX;
           const dy = e.touches[1].clientY - e.touches[0].clientY;
           this.prevTouchAngle = Math.atan2(dy, dx);
@@ -291,10 +289,11 @@ export class InputController {
     this.lastTapCell = hit.cell;
 
     if (hit.type === "number") {
-      this.renderer.setHover(hit.cell, "number");
       if (isDoubleTap) {
         this.renderer.handleChord(hit.cell);
         this.renderer.setHover(null, null);
+      } else {
+        this.renderer.setHover(hit.cell, "number");
       }
       return;
     }

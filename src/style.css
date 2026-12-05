@@ -591,3 +591,17 @@ body {
     bottom: 68px;
   }
 }
+
+#tutorial-warning {
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fecdd3;
+}
+
+#tutorial-warning strong {
+  color: #ffffff;
+}
