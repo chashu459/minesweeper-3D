@@ -15,6 +15,15 @@ export class InputController {
   private lastTapCell: Cell | null = null;
   private prevTouchAngle: number | null = null;
 
+  private touchFocusMode = false;
+  private touchPeekMode = false;
+  private focusBtn = document.getElementById(
+    "touch-focus-btn",
+  ) as HTMLButtonElement | null;
+  private peekBtn = document.getElementById(
+    "touch-peek-btn",
+  ) as HTMLButtonElement | null;
+
   constructor(canvas: HTMLCanvasElement, renderer: VolumetricRenderer) {
     this.canvas = canvas;
     this.renderer = renderer;
@@ -25,6 +34,25 @@ export class InputController {
     if (this.longPressTimer !== null) {
       window.clearTimeout(this.longPressTimer);
       this.longPressTimer = null;
+    }
+  }
+
+  private setTouchFocusMode(active: boolean): void {
+    this.touchFocusMode = active;
+    if (this.focusBtn) {
+      this.focusBtn.classList.toggle("active", active);
+      this.focusBtn.textContent = active
+        ? "🎯 Tap Cell (or Tap again to Clear)"
+        : "🎯 Focus";
+    }
+  }
+
+  private setTouchPeekMode(active: boolean): void {
+    this.touchPeekMode = active;
+    this.renderer.setPeekSolved(active);
+    if (this.peekBtn) {
+      this.peekBtn.classList.toggle("active", active);
+      this.peekBtn.textContent = active ? "👁 Peeking: ON" : "👁 Peek Solved";
     }
   }
 
@@ -58,6 +86,7 @@ export class InputController {
           Math.hypot(e.clientX - this.downPos.x, e.clientY - this.downPos.y) > 8
         ) {
           this.clearLongPress();
+          this.renderer.setHover(null, null);
         }
         return;
       }
@@ -76,12 +105,13 @@ export class InputController {
     this.canvas.addEventListener("pointerup", (e) => {
       this.clearLongPress();
       if (e.button === 2) this.isRightDragging = false;
-      if (!this.renderer.isPlaying()) return;
 
       if (e.pointerType === "touch") {
         this.handleTouchPointerUp(e);
         return;
       }
+
+      if (!this.renderer.isPlaying()) return;
 
       if (
         Math.hypot(e.clientX - this.downPos.x, e.clientY - this.downPos.y) > 5
@@ -123,6 +153,7 @@ export class InputController {
       (e) => {
         if (e.touches.length >= 2) {
           this.clearLongPress();
+          this.renderer.setHover(null, null);
           const dx = e.touches[1].clientX - e.touches[0].clientX;
           const dy = e.touches[1].clientY - e.touches[0].clientY;
           this.prevTouchAngle = Math.atan2(dy, dx);
@@ -160,7 +191,7 @@ export class InputController {
       { passive: true },
     );
 
-    // Hold Alt to peek at resolved clues
+    // Hold Alt on desktop to peek at resolved clues
     window.addEventListener("keydown", (e) => {
       if (e.key === "Alt") {
         e.preventDefault();
@@ -169,24 +200,51 @@ export class InputController {
     });
 
     window.addEventListener("keyup", (e) => {
-      if (e.key === "Alt") {
+      if (e.key === "Alt" && !this.touchPeekMode) {
         this.renderer.setPeekSolved(false);
       }
     });
 
+    window.addEventListener("blur", () => {
+      if (!this.touchPeekMode) {
+        this.renderer.setPeekSolved(false);
+      }
+      this.isRightDragging = false;
+    });
+
     this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    // Touch Focus Mode toggle pill
+    this.focusBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (this.touchFocusMode) {
+        this.renderer.focusCell(null);
+        this.setTouchFocusMode(false);
+      } else {
+        this.setTouchFocusMode(true);
+      }
+    });
+
+    // Touch Peek Solved toggle pill
+    this.peekBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.setTouchPeekMode(!this.touchPeekMode);
+    });
   }
 
   private handleTouchPointerDown(e: PointerEvent): void {
     this.didLongPress = false;
     this.clearLongPress();
 
-    if (!this.renderer.isPlaying() || !e.isPrimary) return;
+    if (!e.isPrimary || this.touchFocusMode || !this.renderer.isPlaying()) {
+      return;
+    }
 
     const hit = this.renderer.pickCell(e, true);
     if (!hit) return;
-
-    this.renderer.setHover(hit.cell, hit.type);
 
     this.longPressTimer = window.setTimeout(() => {
       this.longPressTimer = null;
@@ -194,6 +252,7 @@ export class InputController {
 
       if (this.renderer.handleFlag(hit.cell)) {
         this.didLongPress = true;
+        this.renderer.setHover(null, null);
         navigator.vibrate?.(25);
       }
     }, 420);
@@ -209,6 +268,17 @@ export class InputController {
       return;
 
     const hit = this.renderer.pickCell(e);
+
+    // 1. Touch Focus Mode intercepts single-tap (works even during camera-only tutorial steps)
+    if (this.touchFocusMode) {
+      this.renderer.focusCell(hit ? hit.cell : null);
+      this.setTouchFocusMode(false);
+      this.renderer.setHover(null, null);
+      return;
+    }
+
+    if (!this.renderer.isPlaying()) return;
+
     if (!hit) {
       this.renderer.setHover(null, null);
       return;
@@ -224,10 +294,12 @@ export class InputController {
       this.renderer.setHover(hit.cell, "number");
       if (isDoubleTap) {
         this.renderer.handleChord(hit.cell);
+        this.renderer.setHover(null, null);
       }
       return;
     }
 
+    this.renderer.setHover(null, null);
     this.renderer.handleReveal(hit.cell);
   }
 }

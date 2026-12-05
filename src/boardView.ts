@@ -7,10 +7,8 @@ import {
   CUBE_MATERIALS,
   LINE_MATERIALS,
   createClueOrb,
-  createFlagDiamond,
   setClueOrbHighlight,
   updateClueOrb,
-  updateFlagDiamond,
 } from "./materials";
 import { TweenManager } from "./tweenManager";
 
@@ -433,8 +431,6 @@ export class BoardView {
     const isHoverCube = isHovered && state.hoveredType === "cube";
     const isOverlap = isChordNeighbor && isFocusedNeighbor;
     const isGameOver = this.game.status !== "playing";
-    const isNeighborFlag =
-      cell.isFlagged && (isChordNeighbor || isFocusedNeighbor);
 
     mesh.visible = true;
     frame.visible =

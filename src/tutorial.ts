@@ -6,11 +6,10 @@ import { CameraController } from "./cameraController";
 interface TutorialStep {
   title: string;
   body: string;
+  mobileBody?: string;
   beacon?: { x: number; y: number; z: number };
   requireNext?: boolean;
-  /** Strictly controls which reveal/flag/chord actions are permitted on this step. Defaults to none. */
   allowedAction?: (cell: Cell, action: InputAction) => boolean;
-  /** Strictly controls which cell (or null to unfocus) can be focused via Space/🎯. Defaults to none. */
   allowedFocus?: (cell: Cell | null) => boolean;
   onEnter?: () => void;
   check: () => boolean;
@@ -58,24 +57,32 @@ export class TutorialController {
       {
         title: "Welcome to 3D Minesweeper",
         body: "Mines hide inside a solid <strong>5×5×5 cube</strong>—each cell has up to <strong>26 neighbors</strong> in 3D space. Click <strong>Next</strong> to learn the controls.",
+        mobileBody:
+          "Mines hide inside a solid <strong>5×5×5 cube</strong>—each cell has up to <strong>26 neighbors</strong> in 3D space. Tap <strong>Next</strong> to learn the controls.",
         requireNext: true,
         check: () => true,
       },
       {
         title: "Orbit the Cube",
-        body: "<strong>Left-click and drag</strong> anywhere (or drag with <strong>one finger</strong>) to rotate 360° around the cube.",
+        body: "<strong>Left-click and drag</strong> anywhere to rotate 360° around the cube.",
+        mobileBody:
+          "<strong>Drag with one finger</strong> anywhere to rotate 360° around the cube.",
         onEnter: () => this.snapshotCamera(),
         check: () => this.getOrbitAngle() > 0.55,
       },
       {
         title: "Zoom In & Out",
-        body: "<strong>Scroll your mouse wheel</strong> (or <strong>pinch with two fingers</strong>) to zoom closer and farther.",
+        body: "<strong>Scroll your mouse wheel</strong> to zoom closer and farther.",
+        mobileBody:
+          "<strong>Pinch with two fingers</strong> to zoom closer and farther.",
         onEnter: () => this.snapshotCamera(),
         check: () => Math.abs(this.getCamDist() - this.startCamDist) > 1.8,
       },
       {
         title: "Roll the Orientation",
-        body: "<strong>Right-click and drag</strong> (or <strong>twist with two fingers</strong>) to roll the cube’s tilt.",
+        body: "<strong>Right-click and drag</strong> to roll the cube’s tilt.",
+        mobileBody:
+          "<strong>Twist with two fingers</strong> to roll the cube’s tilt.",
         onEnter: () => {
           this.rollAccum = 0;
         },
@@ -83,7 +90,9 @@ export class TutorialController {
       },
       {
         title: "Focus on a Cube",
-        body: "Point at the highlighted front-center block and press <strong>Space</strong> (or tap <strong>🎯 Focus</strong>) to turn it <strong>amber</strong> and lock your orbit pivot.",
+        body: "Point at the highlighted front-center block and press <strong>Space</strong> to turn it <strong>amber</strong> and lock your orbit pivot.",
+        mobileBody:
+          "Tap <strong>🎯 Focus / Center</strong> below, then <strong>tap the highlighted front-center block</strong> to turn it <strong>amber</strong> and lock your orbit pivot.",
         beacon: { x: 2, y: 2, z: 4 },
         allowedFocus: (c) => c !== null && c.x === 2 && c.y === 2 && c.z === 4,
         check: () => this.isPivotAt(2, 2, 4),
@@ -91,6 +100,8 @@ export class TutorialController {
       {
         title: "Orbit Around Focus",
         body: "<strong>Left-drag</strong> to orbit around the <strong>amber</strong> block and see its <strong>pale-yellow</strong> 3×3×3 neighborhood, then click <strong>Next</strong>.",
+        mobileBody:
+          "<strong>Drag with one finger</strong> to orbit around the <strong>amber</strong> block and see its <strong>pale-yellow</strong> 3×3×3 neighborhood, then tap <strong>Next</strong>.",
         beacon: { x: 2, y: 2, z: 4 },
         requireNext: true,
         onEnter: () => this.snapshotCamera(),
@@ -98,7 +109,9 @@ export class TutorialController {
       },
       {
         title: "Shift Focus to a Corner",
-        body: "Point at the highlighted corner block and press <strong>Space</strong> (or tap <strong>🎯 Focus</strong>) to move your pivot there.",
+        body: "Point at the highlighted corner block and press <strong>Space</strong> to move your pivot there.",
+        mobileBody:
+          "Tap <strong>🎯 Focus / Center</strong> below, then <strong>tap the highlighted corner block</strong> to move your pivot there.",
         beacon: { x: 4, y: 4, z: 4 },
         allowedFocus: (c) => c !== null && c.x === 4 && c.y === 4 && c.z === 4,
         check: () => this.isPivotAt(4, 4, 4),
@@ -106,6 +119,8 @@ export class TutorialController {
       {
         title: "Orbit Around the Corner",
         body: "<strong>Left-drag</strong> to see how your camera now pivots smoothly around the corner block, then click <strong>Next</strong>.",
+        mobileBody:
+          "<strong>Drag with one finger</strong> to see how your camera now pivots smoothly around the corner block, then tap <strong>Next</strong>.",
         beacon: { x: 4, y: 4, z: 4 },
         requireNext: true,
         onEnter: () => this.snapshotCamera(),
@@ -114,12 +129,16 @@ export class TutorialController {
       {
         title: "Unfocus & Recenter",
         body: "Point at <strong>empty space</strong> (or the focused corner block) and press <strong>Space</strong> to recenter your pivot.",
+        mobileBody:
+          "Tap <strong>🎯 Focus</strong> below, then <strong>tap empty space</strong> (or tap the button again) to recenter your pivot.",
         allowedFocus: (c) => c === null,
         check: () => this.renderer.getPivotTarget().lengthSq() < 0.01,
       },
       {
         title: "Start Sweeping for Mines",
-        body: "<strong>Left-click</strong> (or <strong>tap</strong>) the highlighted front-center block to carve open a 3D cavern of glass clue orbs.",
+        body: "<strong>Left-click</strong> the highlighted front-center block to carve open a 3D cavern of glass clue orbs.",
+        mobileBody:
+          "<strong>Tap</strong> the highlighted front-center block to carve open a 3D cavern of glass clue orbs.",
         beacon: { x: 2, y: 2, z: 4 },
         allowedAction: (c, a) =>
           a === "reveal" && c.x === 2 && c.y === 2 && c.z === 4,
@@ -128,6 +147,8 @@ export class TutorialController {
       {
         title: "Focus on an Orb",
         body: "Point at the <strong>“1” orb</strong> and press <strong>Space</strong> to surround it with <strong>golden atomic rings</strong> and <strong>pale-yellow</strong> neighbors.",
+        mobileBody:
+          "Tap <strong>🎯 Focus</strong>, then <strong>tap the “1” orb</strong> to surround it with <strong>golden atomic rings</strong> and <strong>pale-yellow</strong> neighbors.",
         beacon: { x: 2, y: 2, z: 3 },
         allowedFocus: (c) => c !== null && c.x === 2 && c.y === 2 && c.z === 3,
         check: () => this.isPivotAt(2, 2, 3),
@@ -135,6 +156,8 @@ export class TutorialController {
       {
         title: "Compare with a Neighbor",
         body: "Hover over the <strong>“2” orb</strong> below it—shared neighbors turn <strong>lime-green</strong> where <strong>teal</strong> hover meets <strong>yellow</strong> focus!",
+        mobileBody:
+          "<strong>Tap the “2” orb</strong> below it—shared neighbors turn <strong>lime-green</strong> where <strong>teal</strong> inspection meets <strong>yellow</strong> focus!",
         beacon: { x: 2, y: 1, z: 2 },
         requireNext: true,
         onEnter: () => {
@@ -144,7 +167,9 @@ export class TutorialController {
       },
       {
         title: "Flag a Mine",
-        body: "That <strong>“1” orb</strong> touches only one unrevealed cube. <strong>Right-click</strong> (or <strong>long-press</strong>) it to place a <strong>crimson flag</strong>!",
+        body: "That <strong>“1” orb</strong> touches only one unrevealed cube. <strong>Right-click</strong> it to place a <strong>crimson flag</strong>!",
+        mobileBody:
+          "That <strong>“1” orb</strong> touches only one unrevealed cube. <strong>Press and hold</strong> it to place a <strong>crimson flag</strong>!",
         beacon: { x: 1, y: 1, z: 2 },
         allowedAction: (c, a) =>
           a === "flag" && c.x === 1 && c.y === 1 && c.z === 2,
@@ -152,7 +177,9 @@ export class TutorialController {
       },
       {
         title: "3D Chording",
-        body: "The <strong>“1” orb</strong> turned <strong>bright white</strong>! <strong>Double-click</strong> (or <strong>double-tap</strong>) it to clear all remaining safe neighbors at once.",
+        body: "The <strong>“1” orb</strong> turned <strong>bright white</strong>! <strong>Double-click</strong> it to clear all remaining safe neighbors at once.",
+        mobileBody:
+          "The <strong>“1” orb</strong> turned <strong>bright white</strong>! <strong>Double-tap</strong> it to clear all remaining safe neighbors at once.",
         beacon: { x: 0, y: 0, z: 3 },
         allowedAction: (c, a) =>
           a === "chord" && c.x === 0 && c.y === 0 && c.z === 3,
@@ -163,7 +190,9 @@ export class TutorialController {
       },
       {
         title: "Peek at Solved Clues",
-        body: "Completed orbs hide automatically to keep tunnels clear. Hold <strong>Alt</strong> (or <strong>👁 Hold: Peek</strong>) to inspect them, then click <strong>Next</strong>.",
+        body: "Completed orbs hide automatically to keep tunnels clear. Hold <strong>Alt</strong> to inspect them, then click <strong>Next</strong>.",
+        mobileBody:
+          "Completed orbs hide automatically to keep tunnels clear. Tap <strong>👁 Peek Solved</strong> below to inspect them, then tap <strong>Next</strong>.",
         requireNext: true,
         onEnter: () => {
           this.peeked = false;
@@ -276,9 +305,14 @@ export class TutorialController {
     step.onEnter?.();
     this.renderer.setBeacon(step.beacon ?? null);
 
+    const isMobile =
+      window.matchMedia("(pointer: coarse)").matches ||
+      navigator.maxTouchPoints > 0;
+
     this.progressEl.textContent = `${idx + 1} / ${this.steps.length}`;
     this.titleEl.textContent = step.title;
-    this.bodyEl.innerHTML = step.body;
+    this.bodyEl.innerHTML =
+      isMobile && step.mobileBody ? step.mobileBody : step.body;
 
     if (step.requireNext) {
       this.nextBtn.classList.remove("hidden");

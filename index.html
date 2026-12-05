@@ -1,8 +1,11 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
     <title>3D Volumetric Minesweeper</title>
   </head>
   <body>
@@ -11,86 +14,152 @@
     <div id="ui-layer">
       <!-- Top-Left HUD Pill -->
       <div id="hud-pill">
-        <button id="menu-toggle-btn" type="button" title="Game Menu (Esc)" aria-label="Menu">•••</button>
+        <button
+          id="menu-toggle-btn"
+          type="button"
+          title="Game Menu (Esc)"
+          aria-label="Menu"
+        >
+          •••
+        </button>
         <span class="pill-sep" aria-hidden="true"></span>
-        <span class="hud-stat" title="Remaining Mines">🚩 <strong id="mine-count">12</strong></span>
-        <span class="hud-stat" title="Elapsed Time">⏱ <strong id="timer-display">00:00</strong></span>
+        <span class="hud-stat" title="Remaining Mines"
+          >🚩 <strong id="mine-count">12</strong></span
+        >
+        <span class="hud-stat" title="Elapsed Time"
+          >⏱ <strong id="timer-display">00:00</strong></span
+        >
         <span class="pill-sep" aria-hidden="true"></span>
-        <button id="hint-btn" type="button" class="pill-icon-btn" title="Logical Hint" aria-label="Logical Hint">💡</button>
-        <button id="sound-btn" type="button" class="pill-icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button
+          id="hint-btn"
+          type="button"
+          class="pill-icon-btn"
+          title="Logical Hint"
+          aria-label="Logical Hint"
+        >
+          💡
+        </button>
+        <button
+          id="sound-btn"
+          type="button"
+          class="pill-icon-btn"
+          title="Toggle Sound"
+          aria-label="Toggle Sound"
+        >
+          🔊
+        </button>
       </div>
 
       <!-- Top-Left Game Menu Popover -->
       <div id="menu-popover" class="hidden">
         <div class="menu-heading">Difficulty</div>
-        <div class="diff-pills" id="menu-diff-pills" role="group" aria-label="Difficulty">
-          <button type="button" class="diff-pill active" data-diff="Beginner">5³</button>
-          <button type="button" class="diff-pill" data-diff="Intermediate">7³</button>
+        <div
+          class="diff-pills"
+          id="menu-diff-pills"
+          role="group"
+          aria-label="Difficulty"
+        >
+          <button type="button" class="diff-pill active" data-diff="Beginner">
+            5³
+          </button>
+          <button type="button" class="diff-pill" data-diff="Intermediate">
+            7³
+          </button>
           <button type="button" class="diff-pill" data-diff="Expert">9³</button>
         </div>
 
-        <button id="new-game-btn" type="button" class="btn-sm btn-accent">New Game</button>
+        <button id="new-game-btn" type="button" class="btn-sm btn-accent">
+          New Game
+        </button>
         <button id="tutorial-btn" type="button" class="btn-sm">
           🎓 Interactive Tutorial
         </button>
       </div>
 
       <!-- Top-Right Help Button & Popover -->
-      <button id="help-toggle-btn" type="button" title="Rules & Controls (?)" aria-label="Rules and Controls">?</button>
+      <button
+        id="help-toggle-btn"
+        type="button"
+        title="Rules & Controls (?)"
+        aria-label="Rules and Controls"
+      >
+        ?
+      </button>
 
       <div id="help-popover" class="hidden">
         <div class="menu-section menu-section-first">
           <div class="menu-heading">3D Rules</div>
           <p class="menu-copy">
-            Clear all safe cubes without detonating a mine. Each glass orb shows how many mines touch it across all <strong>26 neighboring cells</strong> (faces, edges, and corners).
+            Clear all safe cubes without detonating a mine. Each glass orb shows
+            how many mines touch it across all
+            <strong>26 neighboring cells</strong> (faces, edges, and corners).
           </p>
         </div>
 
         <div class="menu-section">
           <div class="menu-heading">Controls</div>
-          <ul class="menu-list">
-            <li><strong>Left-Click / Tap</strong> — Reveal cube</li>
-            <li><strong>Right-Click / Long-Press</strong> — Flag mine</li>
-            <li><strong>Double-Click / Double-Tap</strong> — 3D Chord</li>
-            <li><strong>Left-Drag / 1-Finger</strong> — Orbit 360°</li>
-            <li><strong>Right-Drag / 2-Finger Twist</strong> — Roll tilt</li>
-            <li><strong>Scroll / Pinch</strong> — Zoom in &amp; out</li>
-            <li><strong>Space / 🎯</strong> — Focus orbit pivot</li>
-            <li><strong>Hold Alt / 👁</strong> — Peek solved clues</li>
+          <!-- Desktop Controls -->
+          <ul class="menu-list desktop-only">
+            <li><strong>Left-Click</strong> — Reveal cube</li>
+            <li><strong>Right-Click</strong> — Flag mine</li>
+            <li><strong>Double-Click Orb</strong> — 3D Chord</li>
+            <li><strong>Left-Drag</strong> — Orbit 360°</li>
+            <li><strong>Right-Drag</strong> — Roll tilt</li>
+            <li><strong>Scroll Wheel</strong> — Zoom in &amp; out</li>
+            <li><strong>Point + Space</strong> — Focus / recenter pivot</li>
+            <li><strong>Hold Alt</strong> — Peek solved clues</li>
             <li><strong>💡</strong> — Highlight next logical deduction</li>
           </ul>
-        </div>
-
-        <div class="menu-section">
-          <div class="menu-heading">Visual Cues</div>
-          <ul class="menu-list">
-            <li><span class="swatch swatch-ready"></span> <strong>White-Ice Orb</strong> — Ready to chord</li>
-            <li><span class="swatch swatch-focus"></span> <strong>Amber &amp; Gold Rings</strong> — Focused pivot</li>
-            <li><span class="swatch swatch-hover"></span> <strong>Teal / Yellow / Lime</strong> — Hover &amp; overlap zones</li>
-            <li><span class="swatch swatch-flag"></span> <strong>Crimson Cube</strong> — Flagged mine</li>
+          <!-- Mobile / Touch Controls -->
+          <ul class="menu-list mobile-only">
+            <li><strong>Tap Cube</strong> — Reveal cube</li>
+            <li><strong>Press &amp; Hold</strong> — Flag mine</li>
+            <li><strong>Tap Orb / Double-Tap</strong> — Inspect / 3D Chord</li>
+            <li><strong>1-Finger Drag</strong> — Orbit 360°</li>
+            <li><strong>2-Finger Twist</strong> — Roll tilt</li>
+            <li><strong>2-Finger Pinch</strong> — Zoom in &amp; out</li>
+            <li><strong>🎯 Focus</strong> — Toggle tap-to-focus pivot</li>
+            <li><strong>👁 Peek Solved</strong> — Toggle solved clues</li>
+            <li><strong>💡</strong> — Highlight next logical deduction</li>
           </ul>
         </div>
       </div>
 
       <!-- Bottom-Left Coordinate Pill -->
-      <div id="coord-display" class="hud-coord hidden" title="Hovered Cell (x, y, z)"></div>
+      <div
+        id="coord-display"
+        class="hud-coord hidden"
+        title="Hovered Cell (x, y, z)"
+      ></div>
 
       <!-- Touch Action Pills (Shown on Coarse-Pointer Mobile Devices) -->
       <div id="touch-bar">
-        <button id="touch-focus-btn" type="button" class="touch-pill">🎯 Focus / Center</button>
-        <button id="touch-peek-btn" type="button" class="touch-pill">👁 Hold: Peek</button>
+        <button id="touch-focus-btn" type="button" class="touch-pill">
+          🎯 Focus
+        </button>
+        <button id="touch-peek-btn" type="button" class="touch-pill">
+          👁 Peek Solved
+        </button>
       </div>
 
       <!-- Guided Tutorial Banner -->
       <div id="tutorial-banner" class="hidden">
         <div class="tutorial-header">
           <span id="tutorial-progress">1 / 16</span>
-          <button id="tutorial-skip" type="button" class="btn-link">Skip</button>
+          <button id="tutorial-skip" type="button" class="btn-link">
+            Skip
+          </button>
         </div>
         <h3 id="tutorial-title">Welcome to 3D Minesweeper</h3>
         <p id="tutorial-body"></p>
         <div class="tutorial-footer">
-          <button id="tutorial-next" type="button" class="btn-sm btn-accent hidden">Next →</button>
+          <button
+            id="tutorial-next"
+            type="button"
+            class="btn-sm btn-accent hidden"
+          >
+            Next →
+          </button>
         </div>
       </div>
 
@@ -98,7 +167,14 @@
       <div id="hint-banner" class="hidden">
         <div class="hint-header">
           <strong id="hint-title">💡 Safe Cell Found</strong>
-          <button id="hint-close" type="button" class="btn-link" aria-label="Close Hint">✕</button>
+          <button
+            id="hint-close"
+            type="button"
+            class="btn-link"
+            aria-label="Close Hint"
+          >
+            ✕
+          </button>
         </div>
         <p id="hint-body"></p>
       </div>
@@ -110,12 +186,25 @@
           <span id="end-time">Time: 00:00</span>
         </div>
         <div class="end-actions">
-          <div class="diff-pills" id="end-diff-pills" role="group" aria-label="Next Difficulty">
-            <button type="button" class="diff-pill active" data-diff="Beginner">5³</button>
-            <button type="button" class="diff-pill" data-diff="Intermediate">7³</button>
-            <button type="button" class="diff-pill" data-diff="Expert">9³</button>
+          <div
+            class="diff-pills"
+            id="end-diff-pills"
+            role="group"
+            aria-label="Next Difficulty"
+          >
+            <button type="button" class="diff-pill active" data-diff="Beginner">
+              5³
+            </button>
+            <button type="button" class="diff-pill" data-diff="Intermediate">
+              7³
+            </button>
+            <button type="button" class="diff-pill" data-diff="Expert">
+              9³
+            </button>
           </div>
-          <button id="play-again-btn" type="button" class="btn-sm btn-accent">Play Again</button>
+          <button id="play-again-btn" type="button" class="btn-sm btn-accent">
+            Play Again
+          </button>
         </div>
       </div>
     </div>

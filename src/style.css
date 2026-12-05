@@ -13,7 +13,13 @@ body {
   overflow: hidden;
   background: #1e293b;
   color: #f8fafc;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -135,7 +141,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 #help-toggle-btn:hover {
@@ -183,7 +191,9 @@ body {
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .diff-pill:hover {
@@ -554,5 +564,30 @@ body {
     gap: 8px;
     padding: 10px 14px;
     text-align: center;
+  }
+}
+.mobile-only {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-only {
+    display: flex;
+  }
+
+  #touch-bar {
+    display: flex;
+  }
+
+  #coord-display {
+    bottom: 64px;
+  }
+
+  #end-banner {
+    bottom: 68px;
   }
 }
