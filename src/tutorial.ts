@@ -1,0 +1,346 @@
+import * as THREE from "three";
+import { type Cell, Minesweeper3D } from "./game";
+import { type InputAction, VolumetricRenderer } from "./renderer";
+import { CameraController } from "./cameraController";
+
+interface TutorialStep {
+  title: string;
+  body: string;
+  beacon?: { x: number; y: number; z: number };
+  requireNext?: boolean;
+  /** Strictly controls which reveal/flag/chord actions are permitted on this step. Defaults to none. */
+  allowedAction?: (cell: Cell, action: InputAction) => boolean;
+  /** Strictly controls which cell (or null to unfocus) can be focused via Space/🎯. Defaults to none. */
+  allowedFocus?: (cell: Cell | null) => boolean;
+  onEnter?: () => void;
+  check: () => boolean;
+}
+
+export class TutorialController {
+  public active = false;
+  private stepIndex = 0;
+  private stepDone = false;
+
+  private game: Minesweeper3D;
+  private renderer: VolumetricRenderer;
+  private onComplete: () => void;
+
+  private banner = document.getElementById("tutorial-banner")!;
+  private progressEl = document.getElementById("tutorial-progress")!;
+  private titleEl = document.getElementById("tutorial-title")!;
+  private bodyEl = document.getElementById("tutorial-body")!;
+  private nextBtn = document.getElementById(
+    "tutorial-next",
+  ) as HTMLButtonElement;
+  private skipBtn = document.getElementById(
+    "tutorial-skip",
+  ) as HTMLButtonElement;
+
+  private latestCamPos = new THREE.Vector3();
+  private startCamPos = new THREE.Vector3();
+  private startCamDist = 0;
+  private rollAccum = 0;
+  private hoveredComparisonClue = false;
+  private peeked = false;
+
+  private steps: TutorialStep[];
+
+  constructor(
+    game: Minesweeper3D,
+    renderer: VolumetricRenderer,
+    onComplete: () => void,
+  ) {
+    this.game = game;
+    this.renderer = renderer;
+    this.onComplete = onComplete;
+
+    this.steps = [
+      {
+        title: "Welcome to 3D Minesweeper",
+        body: "Mines hide inside a solid <strong>5×5×5 cube</strong>—each cell has up to <strong>26 neighbors</strong> in 3D space. Click <strong>Next</strong> to learn the controls.",
+        requireNext: true,
+        check: () => true,
+      },
+      {
+        title: "Orbit the Cube",
+        body: "<strong>Left-click and drag</strong> anywhere (or drag with <strong>one finger</strong>) to rotate 360° around the cube.",
+        onEnter: () => this.snapshotCamera(),
+        check: () => this.getOrbitAngle() > 0.55,
+      },
+      {
+        title: "Zoom In & Out",
+        body: "<strong>Scroll your mouse wheel</strong> (or <strong>pinch with two fingers</strong>) to zoom closer and farther.",
+        onEnter: () => this.snapshotCamera(),
+        check: () => Math.abs(this.getCamDist() - this.startCamDist) > 1.8,
+      },
+      {
+        title: "Roll the Orientation",
+        body: "<strong>Right-click and drag</strong> (or <strong>twist with two fingers</strong>) to roll the cube’s tilt.",
+        onEnter: () => {
+          this.rollAccum = 0;
+        },
+        check: () => this.rollAccum > 0.45,
+      },
+      {
+        title: "Focus on a Cube",
+        body: "Point at the highlighted front-center block and press <strong>Space</strong> (or tap <strong>🎯 Focus</strong>) to turn it <strong>amber</strong> and lock your orbit pivot.",
+        beacon: { x: 2, y: 2, z: 4 },
+        allowedFocus: (c) => c !== null && c.x === 2 && c.y === 2 && c.z === 4,
+        check: () => this.isPivotAt(2, 2, 4),
+      },
+      {
+        title: "Orbit Around Focus",
+        body: "<strong>Left-drag</strong> to orbit around the <strong>amber</strong> block and see its <strong>pale-yellow</strong> 3×3×3 neighborhood, then click <strong>Next</strong>.",
+        beacon: { x: 2, y: 2, z: 4 },
+        requireNext: true,
+        onEnter: () => this.snapshotCamera(),
+        check: () => this.getOrbitAngle() > 0.5,
+      },
+      {
+        title: "Shift Focus to a Corner",
+        body: "Point at the highlighted corner block and press <strong>Space</strong> (or tap <strong>🎯 Focus</strong>) to move your pivot there.",
+        beacon: { x: 4, y: 4, z: 4 },
+        allowedFocus: (c) => c !== null && c.x === 4 && c.y === 4 && c.z === 4,
+        check: () => this.isPivotAt(4, 4, 4),
+      },
+      {
+        title: "Orbit Around the Corner",
+        body: "<strong>Left-drag</strong> to see how your camera now pivots smoothly around the corner block, then click <strong>Next</strong>.",
+        beacon: { x: 4, y: 4, z: 4 },
+        requireNext: true,
+        onEnter: () => this.snapshotCamera(),
+        check: () => this.getOrbitAngle() > 0.5,
+      },
+      {
+        title: "Unfocus & Recenter",
+        body: "Point at <strong>empty space</strong> (or the focused corner block) and press <strong>Space</strong> to recenter your pivot.",
+        allowedFocus: (c) => c === null,
+        check: () => this.renderer.getPivotTarget().lengthSq() < 0.01,
+      },
+      {
+        title: "Start Sweeping for Mines",
+        body: "<strong>Left-click</strong> (or <strong>tap</strong>) the highlighted front-center block to carve open a 3D cavern of glass clue orbs.",
+        beacon: { x: 2, y: 2, z: 4 },
+        allowedAction: (c, a) =>
+          a === "reveal" && c.x === 2 && c.y === 2 && c.z === 4,
+        check: () => this.game.grid[2][2][4].isRevealed,
+      },
+      {
+        title: "Focus on an Orb",
+        body: "Point at the <strong>“1” orb</strong> and press <strong>Space</strong> to surround it with <strong>golden atomic rings</strong> and <strong>pale-yellow</strong> neighbors.",
+        beacon: { x: 2, y: 2, z: 3 },
+        allowedFocus: (c) => c !== null && c.x === 2 && c.y === 2 && c.z === 3,
+        check: () => this.isPivotAt(2, 2, 3),
+      },
+      {
+        title: "Compare with a Neighbor",
+        body: "Hover over the <strong>“2” orb</strong> below it—shared neighbors turn <strong>lime-green</strong> where <strong>teal</strong> hover meets <strong>yellow</strong> focus!",
+        beacon: { x: 2, y: 1, z: 2 },
+        requireNext: true,
+        onEnter: () => {
+          this.hoveredComparisonClue = false;
+        },
+        check: () => this.hoveredComparisonClue,
+      },
+      {
+        title: "Flag a Mine",
+        body: "That <strong>“1” orb</strong> touches only one unrevealed cube. <strong>Right-click</strong> (or <strong>long-press</strong>) it to place a <strong>crimson flag</strong>!",
+        beacon: { x: 1, y: 1, z: 2 },
+        allowedAction: (c, a) =>
+          a === "flag" && c.x === 1 && c.y === 1 && c.z === 2,
+        check: () => this.game.grid[1][1][2].isFlagged,
+      },
+      {
+        title: "3D Chording",
+        body: "The <strong>“1” orb</strong> turned <strong>bright white</strong>! <strong>Double-click</strong> (or <strong>double-tap</strong>) it to clear all remaining safe neighbors at once.",
+        beacon: { x: 0, y: 0, z: 3 },
+        allowedAction: (c, a) =>
+          a === "chord" && c.x === 0 && c.y === 0 && c.z === 3,
+        check: () =>
+          this.game
+            .getNeighbors(0, 0, 3)
+            .every((n) => n.isRevealed || n.isFlagged),
+      },
+      {
+        title: "Peek at Solved Clues",
+        body: "Completed orbs hide automatically to keep tunnels clear. Hold <strong>Alt</strong> (or <strong>👁 Hold: Peek</strong>) to inspect them, then click <strong>Next</strong>.",
+        requireNext: true,
+        onEnter: () => {
+          this.peeked = false;
+        },
+        check: () => this.peeked,
+      },
+      {
+        title: "Clear the Remaining Mines",
+        body: "The board is now <strong>unlocked</strong>—<strong>3 mines</strong> remain hidden across the board. Use <strong>focus</strong>, <strong>clue comparison</strong>, and <strong>chording</strong> to win!",
+        allowedAction: () => true,
+        allowedFocus: () => true,
+        check: () => this.game.status === "won",
+      },
+    ];
+
+    this.nextBtn.addEventListener("click", () => {
+      if (this.active && this.stepDone) {
+        this.advance();
+      }
+    });
+
+    this.skipBtn.addEventListener("click", () => this.stop(true));
+  }
+
+  public start(): void {
+    this.active = true;
+    this.stepIndex = 0;
+    this.stepDone = false;
+
+    this.game.loadTutorial();
+    this.renderer.buildBoard();
+    this.bindHooks();
+
+    this.banner.classList.remove("hidden");
+    this.enterStep(0);
+  }
+
+  public stop(triggerComplete = false): void {
+    if (!this.active) return;
+    this.active = false;
+    this.banner.classList.add("hidden");
+    this.renderer.setBeacon(null);
+    this.unbindHooks();
+    if (triggerComplete) this.onComplete();
+  }
+
+  private bindHooks(): void {
+    // Strictly block any reveal/flag/chord action unless explicitly allowed by the active step
+    this.renderer.interactionGuard = (cell, action) => {
+      const step = this.steps[this.stepIndex];
+      if (!step?.allowedAction) return false;
+      return step.allowedAction(cell, action);
+    };
+
+    // Strictly block any focus/unfocus action unless explicitly allowed by the active step
+    this.renderer.focusGuard = (cell) => {
+      const step = this.steps[this.stepIndex];
+      if (!step?.allowedFocus) return false;
+      return step.allowedFocus(cell);
+    };
+
+    this.renderer.onCameraUpdate = (camera) => {
+      this.latestCamPos.copy(camera.position);
+      this.evaluate();
+    };
+
+    this.renderer.onRollDelta = (delta) => {
+      this.rollAccum += Math.abs(delta);
+      this.evaluate();
+    };
+
+    this.renderer.onHoverChange = (cell, type) => {
+      if (
+        cell &&
+        type === "number" &&
+        cell.x === 2 &&
+        cell.y === 1 &&
+        cell.z === 2
+      ) {
+        this.hoveredComparisonClue = true;
+      }
+      this.evaluate();
+    };
+
+    this.renderer.onPeekChange = (peeking) => {
+      if (peeking) this.peeked = true;
+      this.evaluate();
+    };
+  }
+
+  private unbindHooks(): void {
+    this.renderer.interactionGuard = null;
+    this.renderer.focusGuard = null;
+    this.renderer.onCameraUpdate = null;
+    this.renderer.onRollDelta = null;
+    this.renderer.onHoverChange = null;
+    this.renderer.onPeekChange = null;
+  }
+
+  private enterStep(idx: number): void {
+    this.stepIndex = idx;
+    this.stepDone = false;
+
+    const step = this.steps[idx];
+    if (!step) {
+      this.stop(true);
+      return;
+    }
+
+    step.onEnter?.();
+    this.renderer.setBeacon(step.beacon ?? null);
+
+    this.progressEl.textContent = `${idx + 1} / ${this.steps.length}`;
+    this.titleEl.textContent = step.title;
+    this.bodyEl.innerHTML = step.body;
+
+    if (step.requireNext) {
+      this.nextBtn.classList.remove("hidden");
+      this.nextBtn.disabled = true;
+    } else {
+      this.nextBtn.classList.add("hidden");
+    }
+
+    this.evaluate();
+  }
+
+  public evaluate(): void {
+    if (!this.active) return;
+    const step = this.steps[this.stepIndex];
+    if (!step) return;
+
+    if (!this.stepDone && step.check()) {
+      this.stepDone = true;
+      if (step.requireNext) {
+        this.nextBtn.disabled = false;
+      } else {
+        setTimeout(() => {
+          if (this.active && this.steps[this.stepIndex] === step) {
+            this.advance();
+          }
+        }, 420);
+      }
+    }
+  }
+  private advance(): void {
+    if (this.stepIndex + 1 >= this.steps.length) {
+      this.stop(true);
+    } else {
+      this.enterStep(this.stepIndex + 1);
+    }
+  }
+  private snapshotCamera(): void {
+    if (this.latestCamPos.lengthSq() === 0) {
+      this.latestCamPos
+        .copy(CameraController.DEFAULT_VIEW_DIR)
+        .multiplyScalar(this.game.size * 2.65);
+    }
+    const pivot = this.renderer.getPivotTarget();
+    this.startCamPos.copy(this.latestCamPos);
+    this.startCamDist = this.latestCamPos.distanceTo(pivot);
+  }
+  private getOrbitAngle(): number {
+    const pivot = this.renderer.getPivotTarget();
+    const curDir = this.latestCamPos.clone().sub(pivot).normalize();
+    const startDir = this.startCamPos.clone().sub(pivot).normalize();
+    return curDir.angleTo(startDir);
+  }
+  private getCamDist(): number {
+    return this.latestCamPos.distanceTo(this.renderer.getPivotTarget());
+  }
+  private isPivotAt(x: number, y: number, z: number): boolean {
+    const offset = ((this.game.size - 1) * 1.28) / 2;
+    const expected = new THREE.Vector3(
+      x * 1.28 - offset,
+      y * 1.28 - offset,
+      z * 1.28 - offset,
+    );
+    return this.renderer.getPivotTarget().distanceTo(expected) < 0.05;
+  }
+}
