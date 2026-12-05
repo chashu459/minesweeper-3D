@@ -146,9 +146,20 @@
       <div id="tutorial-banner" class="hidden">
         <div class="tutorial-header">
           <span id="tutorial-progress">1 / 16</span>
-          <button id="tutorial-skip" type="button" class="btn-link">
-            Skip
-          </button>
+          <div class="tutorial-header-actions">
+            <button
+              id="tutorial-collapse"
+              type="button"
+              class="btn-link"
+              title="Collapse / Expand"
+              aria-label="Collapse Tutorial"
+            >
+              ▴
+            </button>
+            <button id="tutorial-skip" type="button" class="btn-link">
+              Skip
+            </button>
+          </div>
         </div>
         <h3 id="tutorial-title">Welcome to 3D Minesweeper</h3>
         <p id="tutorial-body"></p>

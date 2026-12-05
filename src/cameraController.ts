@@ -22,6 +22,8 @@ export class CameraController {
 
   public controls: TrackballControls;
   private camera: THREE.PerspectiveCamera;
+  private canvas: HTMLCanvasElement;
+  private renderer: THREE.WebGLRenderer | null = null;
   private boardSize = 5;
   private camAnim: CameraTransition | null = null;
 
@@ -29,8 +31,12 @@ export class CameraController {
     camera: THREE.PerspectiveCamera,
     canvas: HTMLCanvasElement,
     scene: THREE.Scene,
+    renderer: THREE.WebGLRenderer,
   ) {
     this.camera = camera;
+    this.canvas = canvas;
+    this.renderer = renderer ?? null;
+
     this.controls = new TrackballControls(camera, canvas);
     this.controls.rotateSpeed = 3.2;
     this.controls.zoomSpeed = 1.4;
@@ -40,6 +46,13 @@ export class CameraController {
     this.controls.dynamicDampingFactor = 0.15;
 
     this.setupLighting(scene);
+
+    this.handleResize();
+    window.addEventListener("resize", () => this.handleResize());
+    window.addEventListener("orientationchange", () => this.handleResize());
+    window.visualViewport?.addEventListener("resize", () =>
+      this.handleResize(),
+    );
   }
 
   private setupLighting(scene: THREE.Scene): void {
@@ -60,10 +73,21 @@ export class CameraController {
 
   public setBoardSize(size: number): void {
     this.boardSize = size;
-    this.controls.maxDistance = size * 5.0;
+    this.controls.maxDistance = size * 5.5;
   }
 
   public handleResize(): void {
+    const width = this.canvas.clientWidth || window.innerWidth;
+    const height = this.canvas.clientHeight || window.innerHeight;
+    if (width === 0 || height === 0) return;
+
+    if (this.renderer) {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.renderer.setSize(width, height, false);
+    }
+
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
     this.controls.handleResize();
   }
 
@@ -81,13 +105,21 @@ export class CameraController {
   }
 
   public reset(instant = false): void {
+    this.handleResize();
+
     const endTarget = new THREE.Vector3(0, 0, 0);
-    const endPos = CameraController.DEFAULT_VIEW_DIR.clone().multiplyScalar(
-      this.boardSize * 2.65,
-    );
+    // Pull back slightly on tall portrait screens (e.g. iPhone 14 Pro) to eliminate wide-angle corner stretching
+    const portraitScale =
+      this.camera.aspect < 1
+        ? 1 / Math.max(0.55, this.camera.aspect * 1.15)
+        : 1;
+    const dist = this.boardSize * 2.65 * portraitScale;
+
+    const endPos =
+      CameraController.DEFAULT_VIEW_DIR.clone().multiplyScalar(dist);
     const endUp = new THREE.Vector3(0, 1, 0);
 
-    this.controls.maxDistance = this.boardSize * 5.0;
+    this.controls.maxDistance = this.boardSize * 5.5 * portraitScale;
 
     if (instant) {
       this.camAnim = null;

@@ -36,6 +36,18 @@ export class TutorialController {
   private skipBtn = document.getElementById(
     "tutorial-skip",
   ) as HTMLButtonElement;
+  private collapseBtn = document.getElementById(
+    "tutorial-collapse",
+  ) as HTMLButtonElement | null;
+  private isCollapsed = false;
+
+  private setCollapsed(collapsed: boolean): void {
+    this.isCollapsed = collapsed;
+    this.banner.classList.toggle("collapsed", collapsed);
+    if (this.collapseBtn) {
+      this.collapseBtn.textContent = collapsed ? "▾" : "▴";
+    }
+  }
 
   private latestCamPos = new THREE.Vector3();
   private startCamPos = new THREE.Vector3();
@@ -216,6 +228,11 @@ export class TutorialController {
       }
     });
 
+    this.collapseBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.setCollapsed(!this.isCollapsed);
+    });
+
     this.skipBtn.addEventListener("click", () => this.stop(true));
   }
 
@@ -335,6 +352,7 @@ export class TutorialController {
       this.nextBtn.classList.add("hidden");
     }
 
+    this.setCollapsed(false);
     this.evaluate();
   }
 
@@ -403,6 +421,8 @@ export class TutorialController {
   }
 
   private warnMineTap(mineCell: Cell): void {
+    this.setCollapsed(false);
+
     const isMobile =
       window.matchMedia("(pointer: coarse)").matches ||
       navigator.maxTouchPoints > 0;

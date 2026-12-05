@@ -80,20 +80,13 @@ export class VolumetricRenderer {
     this.scene.environmentIntensity = 0.65; // Soft, balanced studio reflections without blowing out colors
     pmrem.dispose();
 
-    this.camCtrl = new CameraController(this.camera, canvas, this.scene);
+    this.camCtrl = new CameraController(this.camera, canvas, this.scene, this.renderer);
     this.board = new BoardView(game, this.tweens);
 
     this.scene.add(this.board.group);
     this.scene.add(this.beacon.group);
 
     new InputController(canvas, this);
-
-    window.addEventListener("resize", () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight, false);
-      this.camCtrl.handleResize();
-    });
 
     this.buildBoard();
     this.animate();
@@ -113,6 +106,7 @@ export class VolumetricRenderer {
     this.camCtrl.reset(false);
     this.board.sync(this.viewState);
   }
+  
   public focusOrResetCamera(): void {
     const hovered = this.viewState.hoveredCell;
     const nextFocus =
