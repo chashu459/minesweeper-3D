@@ -41,9 +41,9 @@ export class InputController {
     this.touchFocusMode = active;
     if (this.focusBtn) {
       this.focusBtn.classList.toggle("active", active);
-      this.focusBtn.textContent = active
-        ? "🎯 Tap Cell (or Tap again to Clear)"
-        : "🎯 Focus";
+      // this.focusBtn.textContent = active
+      //   ? "🎯 Tap Cell (or Tap again to Clear)"
+      //   : "🎯 Focus";
     }
   }
 

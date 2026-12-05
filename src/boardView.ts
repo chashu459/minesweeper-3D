@@ -377,20 +377,28 @@ export class BoardView {
 
     const highlight: OrbHighlight = isFocusedCell
       ? "focused"
-      : isHintSource
-        ? "hintSource"
-        : isChordNeighbor && isFocusedNeighbor
-          ? "overlap"
-          : isChordNeighbor
-            ? "hover"
-            : isFocusedNeighbor
-              ? "focusNeighbor"
-              : "none";
+      : isHoveredNumber
+        ? "hoveredOrb"
+        : isHintSource
+          ? "hintSource"
+          : isChordNeighbor && isFocusedNeighbor
+            ? "overlap"
+            : isChordNeighbor
+              ? "hover"
+              : isFocusedNeighbor
+                ? "focusNeighbor"
+                : "none";
 
     setClueOrbHighlight(orb, highlight, clueState);
 
+    // Show cyan inspection ring even when hovering/tapping the focused orb itself
+    const hoverHalo = orb.getObjectByName("orb-hover-halo");
+    if (hoverHalo) {
+      hoverHalo.visible = isHoveredNumber;
+    }
+
     let targetScale = 0.62;
-    if (isHoveredNumber) targetScale = 0.82;
+    if (isHoveredNumber) targetScale = 0.86;
     else if (isFocusedCell) targetScale = 0.76;
     else if (isHintSource) targetScale = 0.78;
     else if (clueState === "resolved" && !peekSolved) targetScale = 0;

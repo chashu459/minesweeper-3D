@@ -148,14 +148,15 @@ export const CUBE_MATERIALS = {
     clearcoatRoughness: 0.1,
   }),
 
-  // 3. Soft Matte Seafoam Stone (velvety matte contrast for hovered 26-neighbor zone)
+  // 3. Luminous Seafoam-Cyan Stone (26 neighbors of an inspected/hovered clue orb)
   chordCandidate: new THREE.MeshPhysicalMaterial({
-    color: 0x5eead4,
+    color: 0x2dd4bf,
     emissive: 0x0f766e,
-    emissiveIntensity: 0.16,
-    roughness: 0.72,
-    metalness: 0.05,
-    clearcoat: 0.1,
+    emissiveIntensity: 0.28,
+    roughness: 0.48,
+    metalness: 0.15,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.25,
   }),
 
   // 4. Polished Honey-Amber Crystal (focused unrevealed pivot block)
@@ -580,6 +581,15 @@ const NEIGHBOR_RING_COLORS: Record<
   overlap: 0xa3e635, // Lime-emerald (both hovered & focused)
 };
 
+const HOVER_RING_GEO = new THREE.TorusGeometry(0.58, 0.014, 12, 64);
+const HOVER_RING_MAT = new THREE.MeshBasicMaterial({
+  color: 0x2dd4bf,
+  transparent: true,
+  opacity: 0.85,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+
 export function createClueOrb(
   count: number,
   state: ClueState = "active",
@@ -666,6 +676,20 @@ export function createClueOrb(
 
   group.add(halo);
 
+  const hoverHalo = new THREE.Group();
+  hoverHalo.name = "orb-hover-halo";
+  hoverHalo.visible = false;
+
+  for (let i = 0; i < 3; i++) {
+    const hoverPivot = new THREE.Group();
+    const hoverRing = new THREE.Mesh(HOVER_RING_GEO, HOVER_RING_MAT);
+    hoverRing.renderOrder = 3;
+    hoverPivot.add(hoverRing);
+    hoverHalo.add(hoverPivot);
+  }
+
+  group.add(hoverHalo);
+
   return group;
 }
 
@@ -747,7 +771,8 @@ export type OrbHighlight =
   | "focusNeighbor"
   | "overlap"
   | "focused"
-  | "hintSource";
+  | "hintSource"
+  | "hoveredOrb";
 
 export function setClueOrbHighlight(
   group: THREE.Group,
@@ -759,10 +784,17 @@ export function setClueOrbHighlight(
     halo.visible = highlight === "focused";
   }
 
+  const hoverHalo = group.getObjectByName("orb-hover-halo");
+  if (hoverHalo) {
+    hoverHalo.visible = highlight === "hoveredOrb";
+  }
+
   const shell = group.getObjectByName("orb-shell") as THREE.Mesh | undefined;
   if (shell) {
     const mat = shell.material as THREE.MeshPhysicalMaterial;
-    if (highlight === "focused") {
+    if (highlight === "hoveredOrb") {
+      mat.emissiveIntensity = 0.88;
+    } else if (highlight === "focused") {
       mat.emissiveIntensity = 0.65;
     } else if (highlight === "hintSource") {
       mat.emissiveIntensity = 0.78;

@@ -128,6 +128,9 @@ export class TweenManager {
       const halo = orb.getObjectByName("orb-halo");
       const isFocused = halo?.visible ?? false;
 
+      const hoverHalo = orb.getObjectByName("orb-hover-halo");
+      const isHoveredOrb = hoverHalo?.visible ?? false;
+
       // 1. Focused orb: 3 independent golden atomic rings with out-of-phase breathing
       if (halo && isFocused) {
         halo.rotation.set(0, 0, 0);
@@ -154,6 +157,37 @@ export class TweenManager {
           }
         }
       }
+      
+      // 1b. Hovered/inspected orb: 3 thin seafoam-cyan rings orbiting gently on off-axis planes
+      if (hoverHalo && isHoveredOrb) {
+        hoverHalo.rotation.set(
+          0.32 + Math.sin(now * 0.00045 + phase) * 0.14,
+          now * 0.0005 + phase,
+          0.44 + Math.cos(now * 0.0004 + phase) * 0.15,
+        );
+
+        let ringIndex = 0;
+        for (const child of hoverHalo.children) {
+          if (!(child instanceof THREE.Group)) continue;
+          const i = ringIndex++;
+          const baseZ = (i * Math.PI) / 3;
+          const ringPhase = i * 2.094;
+
+          child.rotation.z = baseZ + Math.sin(now * 0.0006 + ringPhase) * 0.35;
+          child.rotation.y =
+            now * (0.00075 + i * 0.0002) * (i % 2 === 0 ? 1 : -1);
+
+          const breathe = 1 + Math.sin(now * 0.0028 + i * 1.1) * 0.05;
+          child.scale.setScalar(breathe);
+
+          const ring = child.children[0];
+          if (ring) {
+            ring.rotation.x =
+              Math.PI * 0.35 + Math.cos(now * 0.0007 + ringPhase) * 0.25;
+            ring.rotation.z = now * (0.001 + i * 0.00025);
+          }
+        }
+      }
 
       // 2. Ready-to-chord clue: gentle breathing pulse & inner glow shimmer
       if (
@@ -168,7 +202,7 @@ export class TweenManager {
         const shell = orb.getObjectByName("orb-shell") as
           | THREE.Mesh
           | undefined;
-        if (shell && !isFocused) {
+        if (shell && !isFocused && !isHoveredOrb) {
           const mat = shell.material as THREE.MeshPhysicalMaterial;
           mat.emissiveIntensity = 0.72 + pulse * 0.22;
         }
@@ -179,7 +213,7 @@ export class TweenManager {
       if (coin) {
         coin.quaternion.slerp(
           camera.quaternion,
-          isFocused ? focusedRotSlerp : baseRotSlerp,
+          isFocused || isHoveredOrb ? focusedRotSlerp : baseRotSlerp,
         );
 
         const bobY = Math.sin(now * 0.0028 + phase) * 0.04;

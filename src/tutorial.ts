@@ -106,7 +106,7 @@ export class TutorialController {
         title: "Focus on a Cube",
         body: "Point at the highlighted front-center block and press <strong>Space</strong> to turn it <strong>amber</strong> and lock your orbit pivot.",
         mobileBody:
-          "Tap <strong>🎯 Focus / Center</strong> below, then <strong>tap the highlighted front-center block</strong> to turn it <strong>amber</strong> and lock your orbit pivot.",
+          "Tap <strong>🎯 Focus</strong> below, then <strong>tap the highlighted front-center block</strong> to turn it <strong>amber</strong> and lock your orbit pivot.",
         beacon: { x: 2, y: 2, z: 4 },
         allowedFocus: (c) => c !== null && c.x === 2 && c.y === 2 && c.z === 4,
         check: () => this.isPivotAt(2, 2, 4),
@@ -125,7 +125,7 @@ export class TutorialController {
         title: "Shift Focus to a Corner",
         body: "Point at the highlighted corner block and press <strong>Space</strong> to move your pivot there.",
         mobileBody:
-          "Tap <strong>🎯 Focus / Center</strong> below, then <strong>tap the highlighted corner block</strong> to move your pivot there.",
+          "Tap <strong>🎯 Focus</strong> below, then <strong>tap the highlighted corner block</strong> to move your pivot there.",
         beacon: { x: 4, y: 4, z: 4 },
         allowedFocus: (c) => c !== null && c.x === 4 && c.y === 4 && c.z === 4,
         check: () => this.isPivotAt(4, 4, 4),
@@ -181,9 +181,9 @@ export class TutorialController {
       },
       {
         title: "Flag a Mine",
-        body: "That <strong>“1” orb</strong> touches only one unrevealed cube. <strong>Right-click</strong> it to place a <strong>crimson flag</strong>!",
+        body: "That <strong>“1” orb</strong> touches only one unrevealed cube. <strong>Right-click</strong> it to place a flag!",
         mobileBody:
-          "That <strong>“1” orb</strong> touches only one unrevealed cube. <strong>Press and hold</strong> it to place a <strong>crimson flag</strong>!",
+          "That <strong>“1” orb</strong> touches only one unrevealed cube. <strong>Press and hold</strong> it to place a flag!",
         beacon: { x: 1, y: 1, z: 2 },
         allowedAction: (c, a) =>
           a === "flag" && c.x === 1 && c.y === 1 && c.z === 2,
