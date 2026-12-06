@@ -30,7 +30,12 @@ interface BoardEntrance {
   startRotZ: number;
 }
 
-export class TweenManager {
+export interface AnimatableBoard {
+  orbs: Iterable<THREE.Group>;
+  flags: Iterable<THREE.Group>;
+}
+
+export class AnimationManager {
   private tweens = new Map<string, ScaleTween>();
   private entrance: BoardEntrance | null = null;
 
@@ -108,7 +113,106 @@ export class TweenManager {
     this.entrance = null;
   }
 
-  public updateOrbs(
+  public queue(
+    id: string,
+    target: THREE.Object3D,
+    fromScale: number,
+    toScale: number,
+    duration: number,
+    delay = 0,
+    options?: { hideOnComplete?: boolean; overshoot?: boolean },
+  ): void {
+    target.visible = true;
+    target.scale.setScalar(fromScale);
+    this.tweens.set(id, {
+      target,
+      fromScale,
+      toScale,
+      elapsed: 0,
+      duration,
+      delay,
+      hideOnComplete: options?.hideOnComplete,
+      overshoot: options?.overshoot,
+    });
+  }
+
+  public update(
+    dt: number,
+    now: number,
+    camera: THREE.Camera,
+    board: AnimatableBoard,
+  ): void {
+    // 1. Update volumetric exploded-cube assembly + 3D spin
+    if (this.entrance) {
+      this.entrance.elapsed += dt;
+      const rawT = Math.min(this.entrance.elapsed / this.entrance.duration, 1);
+      const groupEase = 1 - Math.pow(1 - rawT, 4);
+
+      this.entrance.group.scale.setScalar(0.35 + 0.65 * groupEase);
+      this.entrance.group.rotation.x =
+        this.entrance.startRotX * (1 - groupEase);
+      this.entrance.group.rotation.y =
+        this.entrance.startRotY * (1 - groupEase);
+      this.entrance.group.rotation.z =
+        this.entrance.startRotZ * (1 - groupEase);
+
+      for (const c of this.entrance.cells) {
+        const localTime = Math.max(0, this.entrance.elapsed - c.delay);
+        const t = Math.min(localTime / this.entrance.cellDuration, 1);
+
+        // Smooth cubic ease-out for position assembly, slight back-overshoot for scale pop
+        const posEase = 1 - Math.pow(1 - t, 3);
+        const c1 = 1.4;
+        const c3 = c1 + 1;
+        const scaleEase =
+          t === 0 ? 0 : 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+
+        c.mesh.position.lerpVectors(c.startPos, c.targetPos, posEase);
+        c.frame.position.copy(c.mesh.position);
+        c.mesh.scale.setScalar(Math.max(0.01, scaleEase));
+      }
+
+      if (rawT >= 1) {
+        this.finishEntrance();
+      }
+    }
+
+    // 2. Update individual cell & badge scale tweens
+    for (const [id, tween] of this.tweens.entries()) {
+      if (tween.delay > 0) {
+        tween.delay -= dt;
+        continue;
+      }
+
+      tween.elapsed += dt;
+      const t = Math.min(tween.elapsed / tween.duration, 1);
+
+      let eased: number;
+      if (tween.overshoot) {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        eased = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      } else {
+        eased = 1 - Math.pow(1 - t, 3);
+      }
+
+      const scale = tween.fromScale + (tween.toScale - tween.fromScale) * eased;
+      tween.target.scale.setScalar(Math.max(0.001, scale));
+
+      if (t >= 1) {
+        if (tween.hideOnComplete) {
+          tween.target.visible = false;
+        }
+        tween.target.scale.setScalar(tween.toScale);
+        this.tweens.delete(id);
+      }
+    }
+
+    this.updateOrbs(board.orbs, camera, dt, now);
+    this.updateFlags(board.flags, now);
+  }
+
+  private updateOrbs(
     orbs: Iterable<THREE.Group>,
     camera: THREE.Camera,
     dt: number,
@@ -131,7 +235,7 @@ export class TweenManager {
       const hoverHalo = orb.getObjectByName("orb-hover-halo");
       const isHoveredOrb = hoverHalo?.visible ?? false;
 
-      // 1. Focused orb: 3 independent golden atomic rings with out-of-phase breathing
+      // 1. Focused orb: 3 independent golden atomic rings with calm precession & out-of-phase breathing
       if (halo && isFocused) {
         halo.rotation.set(0, 0, 0);
 
@@ -142,22 +246,22 @@ export class TweenManager {
           const baseZ = (i * Math.PI) / 3;
           const ringPhase = i * 2.094;
 
-          child.rotation.z = baseZ + Math.sin(now * 0.0013 + ringPhase) * 0.45;
+          child.rotation.z = baseZ + Math.sin(now * 0.00055 + ringPhase) * 0.35;
           child.rotation.y =
-            now * (0.0016 + i * 0.0005) * (i % 2 === 0 ? 1 : -1);
+            now * (0.0007 + i * 0.0002) * (i % 2 === 0 ? 1 : -1);
 
-          const breathe = 1 + Math.sin(now * 0.0042 + i * 1.1) * 0.075;
+          const breathe = 1 + Math.sin(now * 0.0026 + i * 1.1) * 0.055;
           child.scale.setScalar(breathe);
 
           const ring = child.children[0];
           if (ring) {
             ring.rotation.x =
-              Math.PI * 0.34 + Math.cos(now * 0.0017 + ringPhase) * 0.35;
-            ring.rotation.z = now * (0.0025 + i * 0.0007);
+              Math.PI * 0.34 + Math.cos(now * 0.00065 + ringPhase) * 0.26;
+            ring.rotation.z = now * (0.00095 + i * 0.00025);
           }
         }
       }
-      
+
       // 1b. Hovered/inspected orb: 3 thin seafoam-cyan rings orbiting gently on off-axis planes
       if (hoverHalo && isHoveredOrb) {
         hoverHalo.rotation.set(
@@ -234,98 +338,7 @@ export class TweenManager {
     }
   }
 
-  public queue(
-    id: string,
-    target: THREE.Object3D,
-    fromScale: number,
-    toScale: number,
-    duration: number,
-    delay = 0,
-    options?: { hideOnComplete?: boolean; overshoot?: boolean },
-  ): void {
-    target.visible = true;
-    target.scale.setScalar(fromScale);
-    this.tweens.set(id, {
-      target,
-      fromScale,
-      toScale,
-      elapsed: 0,
-      duration,
-      delay,
-      hideOnComplete: options?.hideOnComplete,
-      overshoot: options?.overshoot,
-    });
-  }
-
-  public update(dt: number): void {
-    // 1. Update volumetric exploded-cube assembly + 3D spin
-    if (this.entrance) {
-      this.entrance.elapsed += dt;
-      const rawT = Math.min(this.entrance.elapsed / this.entrance.duration, 1);
-      const groupEase = 1 - Math.pow(1 - rawT, 4);
-
-      this.entrance.group.scale.setScalar(0.35 + 0.65 * groupEase);
-      this.entrance.group.rotation.x =
-        this.entrance.startRotX * (1 - groupEase);
-      this.entrance.group.rotation.y =
-        this.entrance.startRotY * (1 - groupEase);
-      this.entrance.group.rotation.z =
-        this.entrance.startRotZ * (1 - groupEase);
-
-      for (const c of this.entrance.cells) {
-        const localTime = Math.max(0, this.entrance.elapsed - c.delay);
-        const t = Math.min(localTime / this.entrance.cellDuration, 1);
-
-        // Smooth cubic ease-out for position assembly, slight back-overshoot for scale pop
-        const posEase = 1 - Math.pow(1 - t, 3);
-        const c1 = 1.4;
-        const c3 = c1 + 1;
-        const scaleEase =
-          t === 0 ? 0 : 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-
-        c.mesh.position.lerpVectors(c.startPos, c.targetPos, posEase);
-        c.frame.position.copy(c.mesh.position);
-        c.mesh.scale.setScalar(Math.max(0.01, scaleEase));
-      }
-
-      if (rawT >= 1) {
-        this.finishEntrance();
-      }
-    }
-
-    // 2. Update individual cell & badge scale tweens
-    for (const [id, tween] of this.tweens.entries()) {
-      if (tween.delay > 0) {
-        tween.delay -= dt;
-        continue;
-      }
-
-      tween.elapsed += dt;
-      const t = Math.min(tween.elapsed / tween.duration, 1);
-
-      let eased: number;
-      if (tween.overshoot) {
-        const c1 = 1.70158;
-        const c3 = c1 + 1;
-        eased = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-      } else {
-        eased = 1 - Math.pow(1 - t, 3);
-      }
-
-      const scale = tween.fromScale + (tween.toScale - tween.fromScale) * eased;
-      tween.target.scale.setScalar(Math.max(0.001, scale));
-
-      if (t >= 1) {
-        if (tween.hideOnComplete) {
-          tween.target.visible = false;
-        }
-        tween.target.scale.setScalar(tween.toScale);
-        this.tweens.delete(id);
-      }
-    }
-  }
-
-  public updateFlags(flags: Iterable<THREE.Group>, now: number): void {
+  private updateFlags(flags: Iterable<THREE.Group>, now: number): void {
     for (const flag of flags) {
       if (!flag.visible) continue;
       const { x, y, z } = flag.userData;

@@ -13,120 +13,6 @@ const NUMBER_COLORS: Record<number, string> = {
   8: "#f43f5e",
 };
 
-// Swap radialSegments from 6 (hexagons) to 4 (squares) if you prefer square rings!
-const FLAG_RING_COUNT = 6;
-const FLAG_RING_SIDES = 6; // Crisp 4-sided square hypercube frames
-const FLAG_CORE_GEO = new THREE.OctahedronGeometry(0.2, 0);
-const FLAG_RING_GEO = new THREE.TorusGeometry(0.45, 0.011, 6, FLAG_RING_SIDES);
-const FLAG_GLOW_GEO = new THREE.TorusGeometry(0.45, 0.028, 6, FLAG_RING_SIDES);
-
-const FLAG_CORE_MAT_DEFAULT = new THREE.MeshPhysicalMaterial({
-  color: 0xf43f5e,
-  emissive: 0x9f1239,
-  emissiveIntensity: 0.45,
-  roughness: 0.15,
-  metalness: 0.2,
-  clearcoat: 0.9,
-  flatShading: true,
-});
-
-const FLAG_CORE_MAT_HIGHLIGHT = new THREE.MeshPhysicalMaterial({
-  color: 0xfda4af,
-  emissive: 0xe11d48,
-  emissiveIntensity: 0.75,
-  roughness: 0.12,
-  metalness: 0.25,
-  clearcoat: 1.0,
-  flatShading: true,
-});
-
-const FLAG_RING_MAT_DEFAULT = new THREE.MeshBasicMaterial({
-  color: 0xfda4af,
-  transparent: true,
-  opacity: 0.72,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
-
-const FLAG_RING_MAT_HIGHLIGHT = new THREE.MeshBasicMaterial({
-  color: 0xffe4e6,
-  transparent: true,
-  opacity: 0.92,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
-
-const FLAG_GLOW_MAT = new THREE.MeshBasicMaterial({
-  color: 0xf43f5e,
-  transparent: true,
-  opacity: 0.22,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
-
-export function createFlagDiamond(isHighlighted = false): THREE.Group {
-  const group = new THREE.Group();
-
-  // Compact faceted crimson core (kept named 'flag-crystal' so BoardView raycasting works as-is)
-  const core = new THREE.Mesh(
-    FLAG_CORE_GEO,
-    isHighlighted ? FLAG_CORE_MAT_HIGHLIGHT : FLAG_CORE_MAT_DEFAULT,
-  );
-  core.name = "flag-crystal";
-  group.add(core);
-
-  // 3 intersecting hexagonal (or square) orbital rings
-  const ringsGroup = new THREE.Group();
-  ringsGroup.name = "flag-rings";
-
-  for (let i = 0; i < FLAG_RING_COUNT; i++) {
-    const pivot = new THREE.Group();
-    pivot.rotation.z = (i * Math.PI) / FLAG_RING_COUNT;
-
-    const ringHolder = new THREE.Group();
-    ringHolder.rotation.x = Math.PI * (0.28 + (i % 2) * 0.14); // Alternate inclinations for fuller 3D coverage
-
-    const ring = new THREE.Mesh(
-      FLAG_RING_GEO,
-      isHighlighted ? FLAG_RING_MAT_HIGHLIGHT : FLAG_RING_MAT_DEFAULT,
-    );
-    ring.name = "flag-ring-core";
-    ringHolder.add(ring);
-
-    const glow = new THREE.Mesh(FLAG_GLOW_GEO, FLAG_GLOW_MAT);
-    ringHolder.add(glow);
-
-    pivot.add(ringHolder);
-    ringsGroup.add(pivot);
-  }
-
-  group.add(ringsGroup);
-  return group;
-}
-
-export function updateFlagDiamond(
-  group: THREE.Group,
-  isHighlighted: boolean,
-): void {
-  const core = group.getObjectByName("flag-crystal") as THREE.Mesh | undefined;
-  if (core) {
-    core.material = isHighlighted
-      ? FLAG_CORE_MAT_HIGHLIGHT
-      : FLAG_CORE_MAT_DEFAULT;
-  }
-
-  const ringsGroup = group.getObjectByName("flag-rings");
-  if (ringsGroup) {
-    ringsGroup.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && obj.name === "flag-ring-core") {
-        obj.material = isHighlighted
-          ? FLAG_RING_MAT_HIGHLIGHT
-          : FLAG_RING_MAT_DEFAULT;
-      }
-    });
-  }
-}
-
 export const CUBE_MATERIALS = {
   // 1. Satin Brushed Slate (calm, architectural default)
   default: new THREE.MeshPhysicalMaterial({
@@ -534,34 +420,41 @@ const FOCUS_AURA_MAT = new THREE.SpriteMaterial({
   blending: THREE.AdditiveBlending,
   depthWrite: false,
 });
-function getOrbStyle(count: number, state: ClueState) {
+
+interface OrbShellStyle {
+  color: number;
+  emissive: number;
+  intensity: number;
+  opacity: number;
+}
+
+const ORB_SHELL_STYLES: Record<Exclude<ClueState, "active">, OrbShellStyle> = {
+  ready: {
+    color: 0xe0f2fe,
+    emissive: 0x38bdf8,
+    intensity: 0.72,
+    opacity: 0.46,
+  },
+  overflagged: {
+    color: 0xef4444,
+    emissive: 0xdc2626,
+    intensity: 0.6,
+    opacity: 0.42,
+  },
+  resolved: {
+    color: 0x475569,
+    emissive: 0x000000,
+    intensity: 0.0,
+    opacity: 0.16,
+  },
+};
+
+function getOrbStyle(count: number, state: ClueState): OrbShellStyle {
+  if (state !== "active") {
+    return ORB_SHELL_STYLES[state];
+  }
+
   const baseColor = CLUE_COLORS[count] ?? 0xf97316;
-
-  if (state === "ready") {
-    return {
-      color: 0xe0f2fe,
-      emissive: 0x38bdf8,
-      intensity: 0.72,
-      opacity: 0.46,
-    };
-  }
-
-  if (state === "overflagged") {
-    return {
-      color: 0xef4444,
-      emissive: 0xdc2626,
-      intensity: 0.6,
-      opacity: 0.42,
-    };
-  }
-  if (state === "resolved") {
-    return {
-      color: 0x475569,
-      emissive: 0x000000,
-      intensity: 0.0,
-      opacity: 0.16,
-    };
-  }
   return {
     color: baseColor,
     emissive: baseColor,
@@ -571,15 +464,6 @@ function getOrbStyle(count: number, state: ClueState) {
 }
 
 export type NeighborHighlight = "none" | "hover" | "focus" | "overlap";
-
-const NEIGHBOR_RING_COLORS: Record<
-  Exclude<NeighborHighlight, "none">,
-  number
-> = {
-  hover: 0x2dd4bf, // Teal (hovered clue neighbor)
-  focus: 0xfacc15, // Warm yellow-gold (focused neighbor)
-  overlap: 0xa3e635, // Lime-emerald (both hovered & focused)
-};
 
 const HOVER_RING_GEO = new THREE.TorusGeometry(0.58, 0.014, 12, 64);
 const HOVER_RING_MAT = new THREE.MeshBasicMaterial({
@@ -725,45 +609,21 @@ export function updateClueOrb(
   }
 }
 
-export function setClueOrbFocused(
-  group: THREE.Group,
-  isFocused: boolean,
-  state: ClueState,
-): void {
-  const halo = group.getObjectByName("orb-halo");
-  if (halo) halo.visible = isFocused;
+const HIGHLIGHT_EMISSIVE: Partial<Record<OrbHighlight, number>> = {
+  hoveredOrb: 0.88,
+  focused: 0.65,
+  hintSource: 0.78,
+  hover: 0.45,
+  focusNeighbor: 0.45,
+  overlap: 0.45,
+};
 
-  const shell = group.getObjectByName("orb-shell") as THREE.Mesh | undefined;
-  if (shell) {
-    const mat = shell.material as THREE.MeshStandardMaterial;
-    mat.emissiveIntensity = isFocused
-      ? 0.65
-      : state === "overflagged"
-        ? 0.55
-        : state === "ready"
-          ? 0.45
-          : 0.22;
-  }
-}
-
-export function setClueOrbNeighbor(
-  group: THREE.Group,
-  highlight: NeighborHighlight,
-): void {
-  const ring = group.getObjectByName("orb-neighbor-ring") as
-    | THREE.Mesh
-    | undefined;
-  if (!ring) return;
-
-  if (highlight === "none") {
-    ring.visible = false;
-    return;
-  }
-
-  ring.visible = true;
-  const mat = ring.material as THREE.MeshBasicMaterial;
-  mat.color.setHex(NEIGHBOR_RING_COLORS[highlight]);
-}
+const STATE_EMISSIVE: Record<ClueState, number> = {
+  overflagged: 0.55,
+  ready: 0.72,
+  active: 0.22,
+  resolved: 0.22,
+};
 
 export type OrbHighlight =
   | "none"
@@ -792,21 +652,7 @@ export function setClueOrbHighlight(
   const shell = group.getObjectByName("orb-shell") as THREE.Mesh | undefined;
   if (shell) {
     const mat = shell.material as THREE.MeshPhysicalMaterial;
-    if (highlight === "hoveredOrb") {
-      mat.emissiveIntensity = 0.88;
-    } else if (highlight === "focused") {
-      mat.emissiveIntensity = 0.65;
-    } else if (highlight === "hintSource") {
-      mat.emissiveIntensity = 0.78;
-    } else if (
-      highlight === "hover" ||
-      highlight === "focusNeighbor" ||
-      highlight === "overlap"
-    ) {
-      mat.emissiveIntensity = 0.45;
-    } else {
-      mat.emissiveIntensity =
-        state === "overflagged" ? 0.55 : state === "ready" ? 0.72 : 0.22;
-    }
+    mat.emissiveIntensity =
+      HIGHLIGHT_EMISSIVE[highlight] ?? STATE_EMISSIVE[state] ?? 0.22;
   }
 }

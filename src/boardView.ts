@@ -10,7 +10,7 @@ import {
   setClueOrbHighlight,
   updateClueOrb,
 } from "./materials";
-import { TweenManager } from "./tweenManager";
+import { AnimationManager } from "./animationManager";
 
 export interface ViewState {
   hoveredCell: Cell | null;
@@ -28,13 +28,13 @@ export class BoardView {
   public flagBeacons = new Map<string, THREE.Group>();
 
   private game: Minesweeper3D;
-  private tweens: TweenManager;
+  private tweens: AnimationManager;
   private spacing = 1.28;
 
   private prevRevealed = new Set<string>();
   private prevFlagged = new Set<string>();
 
-  constructor(game: Minesweeper3D, tweens: TweenManager) {
+  constructor(game: Minesweeper3D, tweens: AnimationManager) {
     this.game = game;
     this.tweens = tweens;
   }

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { type Cell, Minesweeper3D } from "./game";
 import { CameraController } from "./cameraController";
-import { TweenManager } from "./tweenManager";
+import { AnimationManager } from "./animationManager";
 import { SoundManager } from "./sound";
 import { InputController } from "./inputController";
 import { BoardView, type ViewState } from "./boardView";
@@ -15,7 +15,7 @@ export class VolumetricRenderer {
   private camera: THREE.PerspectiveCamera;
   private renderer: THREE.WebGLRenderer;
   private camCtrl: CameraController;
-  private tweens = new TweenManager();
+  private animations = new AnimationManager();
   private board: BoardView;
   private beacon = new TutorialBeacon();
   public sound = new SoundManager();
@@ -80,8 +80,13 @@ export class VolumetricRenderer {
     this.scene.environmentIntensity = 0.65; // Soft, balanced studio reflections without blowing out colors
     pmrem.dispose();
 
-    this.camCtrl = new CameraController(this.camera, canvas, this.scene, this.renderer);
-    this.board = new BoardView(game, this.tweens);
+    this.camCtrl = new CameraController(
+      this.camera,
+      canvas,
+      this.scene,
+      this.renderer,
+    );
+    this.board = new BoardView(game, this.animations);
 
     this.scene.add(this.board.group);
     this.scene.add(this.beacon.group);
@@ -98,7 +103,7 @@ export class VolumetricRenderer {
 
   public cancelTransitions(): void {
     this.camCtrl.cancelTransition();
-    this.tweens.finishEntrance();
+    this.animations.finishEntrance();
   }
 
   public resetCamera(): void {
@@ -106,7 +111,7 @@ export class VolumetricRenderer {
     this.camCtrl.reset(false);
     this.board.sync(this.viewState);
   }
-  
+
   public focusOrResetCamera(): void {
     const hovered = this.viewState.hoveredCell;
     const nextFocus =
@@ -271,7 +276,7 @@ export class VolumetricRenderer {
   }
 
   public buildBoard(): void {
-    this.tweens.clear();
+    this.animations.clear();
     this.viewState = {
       hoveredCell: null,
       hoveredType: null,
@@ -286,7 +291,7 @@ export class VolumetricRenderer {
     this.camCtrl.reset(true);
     this.board.sync(this.viewState);
 
-    this.tweens.startEntrance(
+    this.animations.startEntrance(
       this.board.group,
       this.board.cubeMeshes,
       this.board.wireframeMeshes,
@@ -326,14 +331,16 @@ export class VolumetricRenderer {
     this.camCtrl.update(dt);
     this.onCameraUpdate?.(this.camera);
 
-    this.tweens.update(dt);
-    this.tweens.updateOrbs(this.board.clueOrbs.values(), this.camera, dt, now);
-    this.tweens.updateFlags(this.board.flagBeacons.values(), now);
+    this.animations.update(dt, now, this.camera, {
+      orbs: this.board.clueOrbs.values(),
+      flags: this.board.flagBeacons.values(),
+    });
 
     this.board.updateDepthCueing(
       this.camera.position,
       this.camCtrl.controls.target,
     );
+
     this.beacon.update(now, this.camera.quaternion);
 
     this.renderer.render(this.scene, this.camera);
