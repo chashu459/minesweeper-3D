@@ -1,6 +1,6 @@
 import "./style.css";
 import { Minesweeper3D, type Difficulty } from "./game";
-import { VolumetricRenderer } from "./renderer";
+import { GameController } from "./gameController";
 import { findLogicalHint } from "./solver";
 import { TutorialController } from "./tutorial";
 
@@ -166,7 +166,7 @@ function updateHud(): void {
   tutorial.evaluate();
 }
 
-const renderer = new VolumetricRenderer(canvas, game, updateHud);
+const renderer = new GameController(canvas, game, updateHud);
 
 const tutorial = new TutorialController(game, renderer, () => {
   localStorage.setItem(SEEN_TUTORIAL_KEY, "true");
@@ -261,7 +261,6 @@ hintBtn?.addEventListener("click", (e) => {
   const { x, y, z } = hint.cell;
   renderer.setBeacon({ x, y, z });
   renderer.setHintSources(hint.sources);
-  // renderer.focusCell(hint.cell);
 
   if (hintTitleEl) {
     if (hint.action === "safe") {

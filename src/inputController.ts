@@ -1,9 +1,9 @@
 import { type Cell } from "./game";
-import { type VolumetricRenderer } from "./renderer";
+import type { GameController } from "./gameController";
 
 export class InputController {
   private canvas: HTMLCanvasElement;
-  private renderer: VolumetricRenderer;
+  private game: GameController;
 
   private downPos = { x: 0, y: 0 };
   private isRightDragging = false;
@@ -24,9 +24,9 @@ export class InputController {
     "touch-peek-btn",
   ) as HTMLButtonElement | null;
 
-  constructor(canvas: HTMLCanvasElement, renderer: VolumetricRenderer) {
+  constructor(canvas: HTMLCanvasElement, game: GameController) {
     this.canvas = canvas;
-    this.renderer = renderer;
+    this.game = game;
     this.bindEvents();
   }
 
@@ -49,7 +49,7 @@ export class InputController {
 
   private setTouchPeekMode(active: boolean): void {
     this.touchPeekMode = active;
-    this.renderer.setPeekSolved(active);
+    this.game.setPeekSolved(active);
     if (this.peekBtn) {
       this.peekBtn.classList.toggle("active", active);
       this.peekBtn.textContent = active ? "👁 Peeking: ON" : "👁 Peek Solved";
@@ -58,7 +58,7 @@ export class InputController {
 
   private bindEvents(): void {
     this.canvas.addEventListener("pointerdown", (e) => {
-      this.renderer.cancelTransitions();
+      this.game.cancelTransitions();
       this.downPos = { x: e.clientX, y: e.clientY };
 
       if (e.pointerType === "touch") {
@@ -75,7 +75,7 @@ export class InputController {
     this.canvas.addEventListener(
       "wheel",
       () => {
-        this.renderer.cancelTransitions();
+        this.game.cancelTransitions();
       },
       { passive: true },
     );
@@ -93,12 +93,12 @@ export class InputController {
       if (this.isRightDragging) {
         const deltaAngle = (e.clientX - this.prevMouseX) * 0.008;
         this.prevMouseX = e.clientX;
-        this.renderer.handleRoll(deltaAngle);
+        this.game.handleRoll(deltaAngle);
         return;
       }
 
-      const hit = this.renderer.pickCell(e);
-      this.renderer.setHover(hit ? hit.cell : null, hit ? hit.type : null);
+      const hit = this.game.pickCell(e);
+      this.game.setHover(hit ? hit.cell : null, hit ? hit.type : null);
     });
 
     this.canvas.addEventListener("pointerup", (e) => {
@@ -110,27 +110,27 @@ export class InputController {
         return;
       }
 
-      if (!this.renderer.isPlaying()) return;
+      if (!this.game.isPlaying()) return;
 
       if (
         Math.hypot(e.clientX - this.downPos.x, e.clientY - this.downPos.y) > 5
       )
         return;
 
-      const hit = this.renderer.pickCell(e, e.button === 2);
+      const hit = this.game.pickCell(e, e.button === 2);
       if (!hit) return;
 
       if (hit.type === "number") {
         if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
-          this.renderer.handleChord(hit.cell);
+          this.game.handleChord(hit.cell);
         }
         return;
       }
 
       if (e.button === 2) {
-        this.renderer.handleFlag(hit.cell);
+        this.game.handleFlag(hit.cell);
       } else if (e.button === 0) {
-        this.renderer.handleReveal(hit.cell);
+        this.game.handleReveal(hit.cell);
       }
     });
 
@@ -139,10 +139,10 @@ export class InputController {
     });
 
     this.canvas.addEventListener("dblclick", (e) => {
-      if (!this.renderer.isPlaying()) return;
-      const hit = this.renderer.pickCell(e);
+      if (!this.game.isPlaying()) return;
+      const hit = this.game.pickCell(e);
       if (hit?.type === "number") {
-        this.renderer.handleChord(hit.cell);
+        this.game.handleChord(hit.cell);
       }
     });
 
@@ -173,7 +173,7 @@ export class InputController {
           if (delta < -Math.PI) delta += Math.PI * 2;
 
           this.prevTouchAngle = angle;
-          this.renderer.handleRoll(-delta);
+          this.game.handleRoll(-delta);
         }
       },
       { passive: true },
@@ -193,19 +193,19 @@ export class InputController {
     window.addEventListener("keydown", (e) => {
       if (e.key === "Alt") {
         e.preventDefault();
-        this.renderer.setPeekSolved(true);
+        this.game.setPeekSolved(true);
       }
     });
 
     window.addEventListener("keyup", (e) => {
       if (e.key === "Alt" && !this.touchPeekMode) {
-        this.renderer.setPeekSolved(false);
+        this.game.setPeekSolved(false);
       }
     });
 
     window.addEventListener("blur", () => {
       if (!this.touchPeekMode) {
-        this.renderer.setPeekSolved(false);
+        this.game.setPeekSolved(false);
       }
       this.isRightDragging = false;
     });
@@ -218,7 +218,7 @@ export class InputController {
       e.stopPropagation();
 
       if (this.touchFocusMode) {
-        this.renderer.focusCell(null);
+        this.game.focusCell(null);
         this.setTouchFocusMode(false);
       } else {
         this.setTouchFocusMode(true);
@@ -237,20 +237,20 @@ export class InputController {
     this.didLongPress = false;
     this.clearLongPress();
 
-    if (!e.isPrimary || this.touchFocusMode || !this.renderer.isPlaying()) {
+    if (!e.isPrimary || this.touchFocusMode || !this.game.isPlaying()) {
       return;
     }
 
-    const hit = this.renderer.pickCell(e, true);
+    const hit = this.game.pickCell(e, true);
     if (!hit) return;
 
     this.longPressTimer = window.setTimeout(() => {
       this.longPressTimer = null;
-      if (!this.renderer.isPlaying() || hit.cell.isRevealed) return;
+      if (!this.game.isPlaying() || hit.cell.isRevealed) return;
 
-      if (this.renderer.handleFlag(hit.cell)) {
+      if (this.game.handleFlag(hit.cell)) {
         this.didLongPress = true;
-        this.renderer.setHover(null, null);
+        this.game.setHover(null, null);
         navigator.vibrate?.(25);
       }
     }, 420);
@@ -265,20 +265,20 @@ export class InputController {
     if (Math.hypot(e.clientX - this.downPos.x, e.clientY - this.downPos.y) > 8)
       return;
 
-    const hit = this.renderer.pickCell(e);
+    const hit = this.game.pickCell(e);
 
     // 1. Touch Focus Mode intercepts single-tap (works even during camera-only tutorial steps)
     if (this.touchFocusMode) {
-      this.renderer.focusCell(hit ? hit.cell : null);
+      this.game.focusCell(hit ? hit.cell : null);
       this.setTouchFocusMode(false);
-      this.renderer.setHover(null, null);
+      this.game.setHover(null, null);
       return;
     }
 
-    if (!this.renderer.isPlaying()) return;
+    if (!this.game.isPlaying()) return;
 
     if (!hit) {
-      this.renderer.setHover(null, null);
+      this.game.setHover(null, null);
       return;
     }
 
@@ -290,15 +290,15 @@ export class InputController {
 
     if (hit.type === "number") {
       if (isDoubleTap) {
-        this.renderer.handleChord(hit.cell);
-        this.renderer.setHover(null, null);
+        this.game.handleChord(hit.cell);
+        this.game.setHover(null, null);
       } else {
-        this.renderer.setHover(hit.cell, "number");
+        this.game.setHover(hit.cell, "number");
       }
       return;
     }
 
-    this.renderer.setHover(null, null);
-    this.renderer.handleReveal(hit.cell);
+    this.game.setHover(null, null);
+    this.game.handleReveal(hit.cell);
   }
 }

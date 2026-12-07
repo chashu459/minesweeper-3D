@@ -1,6 +1,6 @@
 const MUTE_STORAGE_KEY = 'minesweeper3d_muted';
 
-export class SoundManager {
+export class SoundController {
   private ctx: AudioContext | null = null;
   private muted = false;
 

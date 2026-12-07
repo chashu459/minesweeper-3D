@@ -1,52 +1,58 @@
-import * as THREE from 'three';
+import * as THREE from "three";
 
 export class TutorialBeacon {
   public readonly group = new THREE.Group();
-  private box: THREE.LineSegments;
-  private ring: THREE.Line;
-  private ringMat: THREE.LineBasicMaterial;
+  private boxFrame: THREE.LineSegments;
+  private ringMesh: THREE.Mesh;
 
   constructor() {
+    this.group.visible = false;
+
+    const boxGeo = new THREE.BoxGeometry(1.18, 1.18, 1.18);
+    const edges = new THREE.EdgesGeometry(boxGeo);
     const boxMat = new THREE.LineBasicMaterial({
       color: 0xfacc15,
       transparent: true,
       opacity: 0.95,
-      depthTest: false,
     });
-    this.ringMat = boxMat.clone();
+    this.boxFrame = new THREE.LineSegments(edges, boxMat);
+    this.boxFrame.renderOrder = 4;
+    this.group.add(this.boxFrame);
 
-    const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.06, 1.06, 1.06));
-    this.box = new THREE.LineSegments(boxEdges, boxMat);
-    this.group.add(this.box);
-
-    const ringPts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 32; i++) {
-      const theta = (i / 32) * Math.PI * 2;
-      ringPts.push(new THREE.Vector3(Math.cos(theta) * 0.45, Math.sin(theta) * 0.45, 0));
-    }
-    this.ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), this.ringMat);
-    this.group.add(this.ring);
-
-    this.group.visible = false;
+    const ringGeo = new THREE.RingGeometry(0.68, 0.84, 48);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    this.ringMesh.renderOrder = 4;
+    this.group.add(this.ringMesh);
   }
 
-  public setPosition(pos: THREE.Vector3 | null): void {
-    if (!pos) {
-      this.group.visible = false;
-      return;
-    }
-    this.group.position.copy(pos);
+  public showAt(worldPos: THREE.Vector3): void {
+    this.group.position.copy(worldPos);
     this.group.visible = true;
   }
 
-  public update(now: number, cameraQuaternion: THREE.Quaternion): void {
+  public hide(): void {
+    this.group.visible = false;
+  }
+
+  public update(now: number, camera: THREE.Camera): void {
     if (!this.group.visible) return;
 
-    const t = (now * 0.0025) % 1;
-    this.box.scale.setScalar(1 + Math.sin(now * 0.007) * 0.06);
+    const pulse = 1 + Math.sin(now * 0.0065) * 0.075;
+    this.boxFrame.scale.setScalar(pulse);
 
-    this.ring.quaternion.copy(cameraQuaternion);
-    this.ring.scale.setScalar(0.7 + t * 0.85);
-    this.ringMat.opacity = (1 - t) * 0.9;
+    this.ringMesh.quaternion.copy(camera.quaternion);
+    const ringPulse = 1 + Math.sin(now * 0.0065 - 0.6) * 0.14;
+    this.ringMesh.scale.setScalar(ringPulse);
+
+    const ringMat = this.ringMesh.material as THREE.MeshBasicMaterial;
+    ringMat.opacity = 0.35 + (Math.sin(now * 0.0065) * 0.5 + 0.5) * 0.35;
   }
 }

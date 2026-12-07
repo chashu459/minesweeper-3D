@@ -28,15 +28,23 @@ export class BoardView {
   public flagBeacons = new Map<string, THREE.Group>();
 
   private game: Minesweeper3D;
-  private tweens: AnimationManager;
+  private animations: AnimationManager;
   private spacing = 1.28;
 
   private prevRevealed = new Set<string>();
   private prevFlagged = new Set<string>();
 
-  constructor(game: Minesweeper3D, tweens: AnimationManager) {
+  constructor(game: Minesweeper3D, animations: AnimationManager) {
     this.game = game;
-    this.tweens = tweens;
+    this.animations = animations;
+  }
+
+  public getOrbs(): Iterable<THREE.Group> {
+    return this.clueOrbs.values();
+  }
+
+  public getFlags(): Iterable<THREE.Group> {
+    return this.flagBeacons.values();
   }
 
   public getCellPosition(
@@ -249,6 +257,7 @@ export class BoardView {
     );
     return Math.min(dist * 0.022, 0.22);
   }
+
   private syncRevealed(
     cell: Cell,
     key: string,
@@ -278,16 +287,16 @@ export class BoardView {
           mesh.material = isDetonated
             ? CUBE_MATERIALS.detonatedMine
             : CUBE_MATERIALS.mine;
-          this.tweens.queue(`cube-${key}`, mesh, 0.2, 1.0, 0.25, delay * 0.5, {
+          this.animations.queue(`cube-${key}`, mesh, 0.2, 1.0, 0.25, delay * 0.5, {
             overshoot: true,
           });
         }
       } else {
-        this.tweens.queue(`cube-${key}`, mesh, 1.0, 0.01, 0.16, delay, {
+        this.animations.queue(`cube-${key}`, mesh, 1.0, 0.01, 0.16, delay, {
           hideOnComplete: true,
         });
       }
-    } else if (!this.tweens.has(`cube-${key}`)) {
+    } else if (!this.animations.has(`cube-${key}`)) {
       mesh.visible = cell.isMine;
       if (cell.isMine) {
         if (isCorrectlyFlaggedMine) {
@@ -409,7 +418,7 @@ export class BoardView {
     orb.userData.targetScale = targetScale;
     if (isNew && targetScale > 0) {
       orb.visible = true;
-      this.tweens.queue(
+      this.animations.queue(
         `orb-${key}`,
         orb,
         0.01,
@@ -418,7 +427,7 @@ export class BoardView {
         delay + 0.06,
         { overshoot: true },
       );
-    } else if (!this.tweens.has(`orb-${key}`)) {
+    } else if (!this.animations.has(`orb-${key}`)) {
       orb.visible = targetScale > 0;
       if (targetScale > 0) orb.scale.setScalar(targetScale);
     }
@@ -478,7 +487,7 @@ export class BoardView {
     if (cell.isFlagged !== wasFlagged) {
       if (cell.isFlagged) this.prevFlagged.add(key);
       else this.prevFlagged.delete(key);
-      this.tweens.queue(
+      this.animations.queue(
         `cube-${key}`,
         mesh,
         cell.isFlagged ? 1.08 : 0.62,
@@ -487,7 +496,7 @@ export class BoardView {
         0,
         { overshoot: true },
       );
-    } else if (!this.tweens.has(`cube-${key}`)) {
+    } else if (!this.animations.has(`cube-${key}`)) {
       mesh.scale.setScalar(targetScale);
     }
     if (cell.isFlagged) {

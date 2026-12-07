@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { type Cell, Minesweeper3D } from "./game";
-import { type InputAction, VolumetricRenderer } from "./renderer";
+import { type InputAction, GameController } from "./gameController";
 import { CameraController } from "./cameraController";
 
 interface TutorialStep {
@@ -21,7 +21,7 @@ export class TutorialController {
   private stepDone = false;
 
   private game: Minesweeper3D;
-  private renderer: VolumetricRenderer;
+  private controller: GameController;
   private onComplete: () => void;
 
   private banner = document.getElementById("tutorial-banner")!;
@@ -60,11 +60,11 @@ export class TutorialController {
 
   constructor(
     game: Minesweeper3D,
-    renderer: VolumetricRenderer,
+    controller: GameController,
     onComplete: () => void,
   ) {
     this.game = game;
-    this.renderer = renderer;
+    this.controller = controller;
     this.onComplete = onComplete;
 
     this.steps = [
@@ -146,7 +146,7 @@ export class TutorialController {
         mobileBody:
           "Tap <strong>🎯 Focus</strong> below, then <strong>tap empty space</strong> (or tap the button again) to recenter your pivot.",
         allowedFocus: (c) => c === null,
-        check: () => this.renderer.getPivotTarget().lengthSq() < 0.01,
+        check: () => this.controller.getPivotTarget().lengthSq() < 0.01,
       },
       {
         title: "Start Sweeping for Mines",
@@ -242,7 +242,7 @@ export class TutorialController {
     this.stepDone = false;
 
     this.game.loadTutorial();
-    this.renderer.buildBoard();
+    this.controller.buildBoard();
     this.bindHooks();
 
     this.banner.classList.remove("hidden");
@@ -253,14 +253,15 @@ export class TutorialController {
     if (!this.active) return;
     this.active = false;
     this.banner.classList.add("hidden");
-    this.renderer.setBeacon(null);
+    this.clearWarning();
+    this.controller.setBeacon(null);
     this.unbindHooks();
     if (triggerComplete) this.onComplete();
   }
 
   private bindHooks(): void {
     // Strictly block any reveal/flag/chord action unless explicitly allowed by the active step
-    this.renderer.interactionGuard = (cell, action) => {
+    this.controller.interactionGuard = (cell, action) => {
       const step = this.steps[this.stepIndex];
       if (!step?.allowedAction) return false;
 
@@ -279,23 +280,23 @@ export class TutorialController {
     };
 
     // Strictly block any focus/unfocus action unless explicitly allowed by the active step
-    this.renderer.focusGuard = (cell) => {
+    this.controller.focusGuard = (cell) => {
       const step = this.steps[this.stepIndex];
       if (!step?.allowedFocus) return false;
       return step.allowedFocus(cell);
     };
 
-    this.renderer.onCameraUpdate = (camera) => {
+    this.controller.onCameraUpdate = (camera) => {
       this.latestCamPos.copy(camera.position);
       this.evaluate();
     };
 
-    this.renderer.onRollDelta = (delta) => {
+    this.controller.onRollDelta = (delta) => {
       this.rollAccum += Math.abs(delta);
       this.evaluate();
     };
 
-    this.renderer.onHoverChange = (cell, type) => {
+    this.controller.onHoverChange = (cell, type) => {
       if (
         cell &&
         type === "number" &&
@@ -308,19 +309,19 @@ export class TutorialController {
       this.evaluate();
     };
 
-    this.renderer.onPeekChange = (peeking) => {
+    this.controller.onPeekChange = (peeking) => {
       if (peeking) this.peeked = true;
       this.evaluate();
     };
   }
 
   private unbindHooks(): void {
-    this.renderer.interactionGuard = null;
-    this.renderer.focusGuard = null;
-    this.renderer.onCameraUpdate = null;
-    this.renderer.onRollDelta = null;
-    this.renderer.onHoverChange = null;
-    this.renderer.onPeekChange = null;
+    this.controller.interactionGuard = null;
+    this.controller.focusGuard = null;
+    this.controller.onCameraUpdate = null;
+    this.controller.onRollDelta = null;
+    this.controller.onHoverChange = null;
+    this.controller.onPeekChange = null;
   }
 
   private enterStep(idx: number): void {
@@ -334,7 +335,7 @@ export class TutorialController {
     }
 
     step.onEnter?.();
-    this.renderer.setBeacon(step.beacon ?? null);
+    this.controller.setBeacon(step.beacon ?? null);
 
     const isMobile =
       window.matchMedia("(pointer: coarse)").matches ||
@@ -352,6 +353,7 @@ export class TutorialController {
       this.nextBtn.classList.add("hidden");
     }
 
+    this.clearWarning();
     this.setCollapsed(false);
     this.evaluate();
   }
@@ -389,20 +391,20 @@ export class TutorialController {
         .copy(CameraController.DEFAULT_VIEW_DIR)
         .multiplyScalar(this.game.size * 2.65);
     }
-    const pivot = this.renderer.getPivotTarget();
+    const pivot = this.controller.getPivotTarget();
     this.startCamPos.copy(this.latestCamPos);
     this.startCamDist = this.latestCamPos.distanceTo(pivot);
   }
 
   private getOrbitAngle(): number {
-    const pivot = this.renderer.getPivotTarget();
+    const pivot = this.controller.getPivotTarget();
     const curDir = this.latestCamPos.clone().sub(pivot).normalize();
     const startDir = this.startCamPos.clone().sub(pivot).normalize();
     return curDir.angleTo(startDir);
   }
 
   private getCamDist(): number {
-    return this.latestCamPos.distanceTo(this.renderer.getPivotTarget());
+    return this.latestCamPos.distanceTo(this.controller.getPivotTarget());
   }
 
   private isPivotAt(x: number, y: number, z: number): boolean {
@@ -412,7 +414,7 @@ export class TutorialController {
       y * 1.28 - offset,
       z * 1.28 - offset,
     );
-    return this.renderer.getPivotTarget().distanceTo(expected) < 0.05;
+    return this.controller.getPivotTarget().distanceTo(expected) < 0.05;
   }
 
   private clearWarning(): void {
